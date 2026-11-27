@@ -382,7 +382,7 @@ def _is_inside(path: Path, parent: Path) -> bool:
 
 def validate_upload_configuration(
     config: dict[str, Any], config_path: Path
-) -> tuple[str, Path]:
+) -> tuple[str, str, Path | None]:
     if _is_inside(config_path, PROJECT_DIR):
         raise SyncError(
             "Live upload configuration must be stored outside the project directory. "
@@ -393,15 +393,22 @@ def validate_upload_configuration(
     if not isinstance(project_id, str) or not project_id.strip() or "YOUR_" in project_id:
         raise SyncError("Set firebase_project_id in the private configuration file.")
 
+    credential_mode = config.get("credential_mode", "service_account")
+    if credential_mode not in {"adc", "service_account"}:
+        raise SyncError("credential_mode must be either 'adc' or 'service_account'.")
+
+    if credential_mode == "adc":
+        return project_id, credential_mode, None
+
     raw_credential_path = config.get("service_account_path")
     if not isinstance(raw_credential_path, str) or not raw_credential_path.strip():
-        raise SyncError("Set service_account_path in the private configuration file.")
+        raise SyncError("Set service_account_path for service_account credential mode.")
     credential_path = Path(raw_credential_path).expanduser().resolve()
     if _is_inside(credential_path, PROJECT_DIR):
         raise SyncError("Service-account credentials must be outside the project directory.")
     if not credential_path.is_file():
         raise SyncError(f"Service-account file was not found: {credential_path}")
-    return project_id, credential_path
+    return project_id, credential_mode, credential_path
 
 
 def build_fire_store_payloads(
@@ -461,7 +468,7 @@ def upload_snapshot(
     sync_id: str,
     logger: logging.Logger,
 ) -> int:
-    project_id, credential_path = validate_upload_configuration(config, config_path)
+    project_id, credential_mode, credential_path = validate_upload_configuration(config, config_path)
     try:
         import firebase_admin
         from firebase_admin import credentials, firestore
@@ -471,8 +478,21 @@ def upload_snapshot(
         ) from exc
 
     try:
+        if credential_mode == "adc":
+            try:
+                import google.auth
+            except ImportError as exc:
+                raise SyncError(
+                    "google-auth is not installed. Install dependencies from requirements-sync.txt."
+                ) from exc
+            firebase_credential, _ = google.auth.default(
+                scopes=["https://www.googleapis.com/auth/cloud-platform"]
+            )
+        else:
+            firebase_credential = credentials.Certificate(str(credential_path))
+
         app = firebase_admin.initialize_app(
-            credentials.Certificate(str(credential_path)),
+            firebase_credential,
             {"projectId": project_id},
             name=f"apdpl-sync-{sync_id}",
         )
