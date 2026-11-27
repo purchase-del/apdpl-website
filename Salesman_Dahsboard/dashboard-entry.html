@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06295a">
+  <title>Salesman Sale Report | Aushad Pharma</title>
+  <link rel="icon" href="../site/assets/aushad-logo.png">
+  <style>
+    :root { color-scheme: light; font-family: "Noto Sans", Arial, sans-serif; color: #183153; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; padding: 24px; display: grid; place-items: center; }
+    main { width: min(100%, 430px); padding: 32px; display: grid; gap: 16px; background: #fff; border: 1px solid #d8e1ee; border-radius: 18px; box-shadow: 0 18px 55px #06295a1a; }
+    img { width: 170px; max-height: 68px; object-fit: contain; }
+    h1 { margin: 4px 0 0; color: #06295a; font-size: 1.35rem; }
+    p { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+    button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: #0b4c91; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #f0ad3d; outline-offset: 3px; }
+    button[hidden] { display: none; }
+    @media (max-width: 420px) { body { padding: 16px; } main { padding: 24px; } }
+  </style>
+  <script type="module" src="js/dashboard-entry.js"></script>
+</head>
+<body>
+  <main aria-labelledby="entryTitle">
+    <img src="../site/assets/aushad-logo.png" alt="Aushad Pharma">
+    <h1 id="entryTitle">Salesman Sale Report</h1>
+    <p id="entryStatus" role="status" aria-live="polite">Checking your sign-in status…</p>
+    <button id="googleSignInButton" type="button">Sign in with Google</button>
+    <button id="signOutButton" type="button" hidden>Sign out</button>
+  </main>
+</body>
+</html>

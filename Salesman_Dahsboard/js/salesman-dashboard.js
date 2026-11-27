@@ -1,5 +1,5 @@
 import { auth, onAuthStateChanged, signInWithPopup, signOut, googleProvider } from './firebase.js';
-import { loadSalesmanPerformance, DashboardAccessError } from './performance-data.js';
+import { loadSalesmanPerformance, resolveActiveSalesmanMapping, DashboardAccessError } from './performance-data.js';
 
 'use strict';
 
@@ -7,6 +7,8 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
   var statusLabel = 'Loaded';
   var dataMode = 'firestore';
   var activeUser = null;
+  var localPreviewEligible = false;
+  var localProfile = null;
   var products = [
     { name: 'Pharma', key: 'Pharma' },
     { name: 'PL', key: 'Pl' },
@@ -56,6 +58,13 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
 
   function setText(id, value) {
     get(id).textContent = value;
+  }
+
+  function setAuthenticatedEmail(email) {
+    var emailElement = get('headingName');
+    var verifiedEmail = typeof email === 'string' ? email.trim() : '';
+    emailElement.textContent = verifiedEmail;
+    emailElement.hidden = !verifiedEmail;
   }
 
   function createCell(row, value, className) {
@@ -140,7 +149,6 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
 
   function render() {
     setText('salesmanName', sampleData.profile.name);
-    setText('headingName', sampleData.profile.name.split(' ')[0]);
     setText('avatarInitials', sampleData.profile.name.split(/\s+/).map(function (part) {
       return part.charAt(0);
     }).slice(0, 2).join('').toUpperCase());
@@ -163,6 +171,7 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
     renderRank(overallPercent);
 
     setText('lastSynced', dataMode === 'local' ? 'Local JSON preview · not Firestore' : 'Live Firestore');
+    setText('dataModeNote', dataMode === 'local' ? 'LOCAL JSON PREVIEW · NOT FIRESTORE' : 'Authenticated dashboard');
     setText('dataStatus', statusLabel + ' record for ' + sampleData.profile.name + '.');
   }
 
@@ -199,7 +208,12 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
       }
     });
 
-    get('logoutButton').addEventListener('click', function () { signOut(auth).catch(showGateError); });
+    get('logoutButton').addEventListener('click', logout);
+  }
+
+  function logout() {
+    setAuthenticatedEmail('');
+    signOut(auth).catch(showGateError);
   }
 
   initInteractions();
@@ -211,14 +225,14 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
     get('authGateMessage').textContent = message;
     get('googleSignInButton').hidden = state === 'denied';
     get('authSignOutButton').hidden = !activeUser;
-    get('localJsonPreviewButton').hidden = !(isLocalHost() && state === 'network-error' && activeUser);
+    get('localJsonPreviewButton').hidden = !(isLocalHost() && state === 'network-error' && localPreviewEligible && activeUser && activeUser.emailVerified === true);
   }
 
   function showGateError(error) {
     showGate(error && error.message ? error.message : 'Could not complete the requested action.', 'network-error');
   }
 
-  async function loadData(mode) {
+  async function loadData(mode, expectedUser) {
     try {
       var record;
       if (mode === 'local') {
@@ -229,26 +243,49 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
         if (!response.ok) throw new Error('HTTP ' + response.status + ' while loading local JSON.');
         var payload = await response.json();
         if (!Array.isArray(payload.records)) throw new Error('Local JSON has no records array.');
+        if (!localPreviewEligible || !localProfile || localProfile.uid !== activeUser.uid || localProfile.role !== 'Salesman') {
+          throw new DashboardAccessError('An active salesman profile must be confirmed before local preview.');
+        }
         var matches = payload.records.filter(function (item) {
-          return typeof item.Email_ID === 'string' && item.Email_ID.trim().toLowerCase() === activeUser.email.trim().toLowerCase();
+          return item.Salesman_Key === localProfile.salesmanKey;
         });
         if (matches.length !== 1) throw new DashboardAccessError(matches.length ? 'This email matches multiple local records; preview is unavailable.' : 'No local record matches the signed-in email.');
         record = matches[0];
       } else {
         record = await loadSalesmanPerformance();
       }
+      if (mode === 'firestore' && auth.currentUser !== expectedUser) return;
+      if (mode === 'local' && (!localPreviewEligible || !activeUser || activeUser !== auth.currentUser || activeUser !== expectedUser)) return;
       dataMode = mode;
+      localPreviewEligible = mode === 'local' && localPreviewEligible;
       sampleData = mapRecord(record);
       statusLabel = mode === 'local' ? 'LOCAL JSON PREVIEW · NOT FIRESTORE' : 'Live Firestore';
+      setAuthenticatedEmail(activeUser && activeUser.emailVerified === true ? activeUser.email : '');
       get('dashboardApp').hidden = false;
       get('authGate').hidden = true;
       render();
     } catch (error) {
+      if (mode === 'firestore' && auth.currentUser !== expectedUser) return;
       console.error('Salesman dashboard data load failed:', error);
       if (error instanceof DashboardAccessError || String(error && error.code || '').includes('permission-denied')) {
+        localPreviewEligible = false;
+        localProfile = null;
         showGate(error.message || 'This account is not authorized for the Salesman Dashboard.', 'denied');
       } else {
-        showGate('Could not load your authorized Firestore record. ' + (error.message || 'Check your connection.') + (isLocalHost() ? ' A clearly labeled local preview is available.' : ''), 'network-error');
+        localPreviewEligible = false;
+        localProfile = null;
+        if (mode === 'firestore' && isLocalHost() && activeUser) {
+          try {
+            localProfile = await resolveActiveSalesmanMapping();
+            localPreviewEligible = true;
+          } catch (profileError) {
+            if (profileError instanceof DashboardAccessError || String(profileError && profileError.code || '').includes('permission-denied')) {
+              showGate(profileError.message || 'No active salesman profile is linked to this account.', 'denied');
+              return;
+            }
+          }
+        }
+        showGate('Could not load your authorized Firestore record. ' + (error.message || 'Check your connection.') + (localPreviewEligible ? ' An active profile was confirmed; a clearly labeled localhost JSON preview is available.' : ''));
       }
     }
   }
@@ -257,18 +294,37 @@ import { loadSalesmanPerformance, DashboardAccessError } from './performance-dat
     try { await signInWithPopup(auth, googleProvider); }
     catch (error) { showGateError(error); }
   });
-  get('authSignOutButton').addEventListener('click', function () { signOut(auth).catch(showGateError); });
-  get('localJsonPreviewButton').addEventListener('click', function () { loadData('local'); });
+  get('authSignOutButton').addEventListener('click', logout);
+  get('localJsonPreviewButton').addEventListener('click', function () {
+    if (localPreviewEligible && localProfile && activeUser && activeUser.emailVerified === true) loadData('local', activeUser);
+  });
   onAuthStateChanged(auth, async function (user) {
     activeUser = user || null;
-    if (!user) { showGate('Sign in with your authorized Google account to continue.', 'signed-out'); return; }
-    if (user.emailVerified !== true) { showGate('This Google account must have a verified email address.', 'denied'); return; }
+    localPreviewEligible = false;
+    localProfile = null;
+    if (!user) {
+      setAuthenticatedEmail('');
+      showGate('Sign in with your authorized Google account to continue.', 'signed-out');
+      return;
+    }
+    if (user.emailVerified !== true) {
+      setAuthenticatedEmail('');
+      showGate('This Google account must have a verified email address.', 'denied');
+      return;
+    }
     showGate('Checking your salesman profile…', 'checking');
-    await loadData('firestore');
+    await loadData('firestore', user);
   });
   if ('BroadcastChannel' in window) {
     var snapshotChannel = new BroadcastChannel('apdpl-salesman-snapshot-updated');
     snapshotChannel.onmessage = function (event) {
-      if (event.data && event.data.type === 'local-json-updated' && dataMode === 'local') loadData('local');
+      if (event.data && event.data.type === 'local-json-updated' && dataMode === 'local' && localPreviewEligible && localProfile && activeUser) loadData('local', activeUser);
     };
+  } else {
+    window.addEventListener('storage', function (event) {
+      if (event.key !== 'apdpl-salesman-snapshot-updated' || dataMode !== 'local' || !localPreviewEligible || !localProfile || !activeUser) return;
+      var message;
+      try { message = JSON.parse(event.newValue || 'null'); } catch (_error) { return; }
+      if (message && message.type === 'local-json-updated') loadData('local', activeUser);
+    });
   }

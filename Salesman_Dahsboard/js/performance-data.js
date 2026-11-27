@@ -12,7 +12,7 @@ import {
 import { auth, db } from './firebase.js';
 
 const ADMIN_COLLECTION = 'admins';
-const SALESMAN_COLLECTION = 'salesmen';
+const SALESMAN_AUTH_COLLECTION = 'salesman_auth';
 const PERFORMANCE_COLLECTION = 'daily_performance';
 
 export class DashboardAccessError extends Error {
@@ -44,24 +44,59 @@ function requireCurrentIdentity() {
 }
 
 async function requireActiveAdmin(user, email) {
-  const adminSnapshot = await getDoc(
-    doc(db, ADMIN_COLLECTION, user.uid)
-  );
-
-  if (!adminSnapshot.exists()) {
-    throw new DashboardAccessError('This account is not authorized for the Admin Dashboard.');
-  }
-
-  const admin = adminSnapshot.data();
-
+  const access = await resolveDashboardRole();
   if (
-    admin.Role !== 'Admin' ||
-    admin.Status !== 'Active' ||
-    typeof admin.Email_ID !== 'string' ||
-    admin.Email_ID.trim().toLowerCase() !== email
+    auth.currentUser !== user ||
+    access.role !== 'Admin' ||
+    access.uid !== user.uid ||
+    access.email !== email
   ) {
     throw new DashboardAccessError('This account is not authorized for the Admin Dashboard.');
   }
+}
+
+export async function resolveDashboardRole() {
+  const { user, email } = requireCurrentIdentity();
+  const [adminSnapshot, salesmanAuthSnapshot] = await Promise.all([
+    getDoc(doc(db, ADMIN_COLLECTION, user.uid)),
+    getDoc(doc(db, SALESMAN_AUTH_COLLECTION, user.uid))
+  ]);
+
+  if (auth.currentUser !== user) {
+    throw new DashboardAccessError('The signed-in account changed. Please try again.');
+  }
+
+  if (adminSnapshot.exists() && salesmanAuthSnapshot.exists()) {
+    throw new DashboardAccessError('This account has conflicting dashboard role records. Contact an administrator.');
+  }
+
+  if (adminSnapshot.exists()) {
+    const admin = adminSnapshot.data();
+    if (
+      admin.Role !== 'Admin' ||
+      admin.Status !== 'Active' ||
+      typeof admin.Email_ID !== 'string' ||
+      admin.Email_ID.trim().toLowerCase() !== email
+    ) {
+      throw new DashboardAccessError('This account is not authorized for the Admin Dashboard.');
+    }
+    return { role: 'Admin', uid: user.uid, email };
+  }
+
+  if (salesmanAuthSnapshot.exists()) {
+    const mapping = salesmanAuthSnapshot.data();
+    if (
+      mapping.Role !== 'Salesman' ||
+      mapping.Account_Status !== 'Active' ||
+      typeof mapping.Salesman_Key !== 'string' ||
+      !mapping.Salesman_Key.trim()
+    ) {
+      throw new DashboardAccessError('This account is not authorized for the Salesman Dashboard.');
+    }
+    return { role: 'Salesman', uid: user.uid, salesmanKey: mapping.Salesman_Key };
+  }
+
+  throw new DashboardAccessError('No active dashboard role is assigned to this account.');
 }
 
 function toPerformanceRecord(documentSnapshot) {
@@ -99,8 +134,20 @@ export async function loadAdminPerformance() {
   const snapshot = await getDocs(
     collection(db, PERFORMANCE_COLLECTION)
   );
+  if (auth.currentUser !== user) {
+    throw new DashboardAccessError('The signed-in account changed. Please try again.');
+  }
 
   return snapshot.docs.map(toPerformanceRecord);
+}
+
+export async function verifyAdminAccess() {
+  const { user, email } = requireCurrentIdentity();
+  await requireActiveAdmin(user, email);
+  if (auth.currentUser !== user) {
+    throw new DashboardAccessError('The signed-in account changed. Please try again.');
+  }
+  return true;
 }
 
 export async function loadAdminSyncHistory(maxRecords = 20) {
@@ -121,54 +168,24 @@ export async function loadAdminSyncHistory(maxRecords = 20) {
   }));
 }
 
+export async function resolveActiveSalesmanMapping() {
+  const access = await resolveDashboardRole();
+  if (access.role !== 'Salesman') {
+    throw new DashboardAccessError('This account is not authorized for the Salesman Dashboard.');
+  }
+  return access;
+}
+
 export async function loadSalesmanPerformance() {
-  const { email } = requireCurrentIdentity();
+  const access = await resolveActiveSalesmanMapping();
 
-  // Resolve only the authenticated email to an active profile. Ambiguous
-  // mappings fail closed; no selector, URL, or caller-provided key is used.
-  const profileQuery = query(
-    collection(db, SALESMAN_COLLECTION),
-    where('Normalized_Email', '==', email),
-    where('Role', '==', 'Salesman'),
-    where('Account_Status', '==', 'Active'),
-    limit(2)
-  );
-
-  const profiles = await getDocs(profileQuery);
-  if (auth.currentUser?.email?.trim().toLowerCase() !== email) {
-    throw new DashboardAccessError('The signed-in account changed. Please try again.');
-  }
-
-  if (profiles.size > 1) {
-    throw new DashboardAccessError(
-      'This email is linked to multiple active salesman profiles. Contact an administrator.',
-      'dashboard/ambiguous-profile'
-    );
-  }
-  if (profiles.size === 0) {
-    throw new DashboardAccessError('No active salesman profile is linked to this account.');
-  }
-
-  const profileSnapshot = profiles.docs[0];
-  const profile = profileSnapshot.data();
-
-  if (
-    profile.Role !== 'Salesman' ||
-    profile.Account_Status !== 'Active' ||
-    typeof profile.Normalized_Email !== 'string' ||
-    profile.Normalized_Email !== email
-  ) {
-    throw new DashboardAccessError('No active salesman profile is linked to this account.');
-  }
-
-  if (auth.currentUser?.email?.trim().toLowerCase() !== email) {
-    throw new DashboardAccessError('The signed-in account changed. Please try again.');
-  }
-
-  // Salesman_Key is the existing salesmen document ID and performance ID.
+  // The trusted UID mapping supplies the existing Salesman_Key document ID.
   const performanceSnapshot = await getDoc(
-    doc(db, PERFORMANCE_COLLECTION, profileSnapshot.id)
+    doc(db, PERFORMANCE_COLLECTION, access.salesmanKey)
   );
+  if (auth.currentUser?.uid !== access.uid) {
+    throw new DashboardAccessError('The signed-in account changed. Please try again.');
+  }
 
   if (!performanceSnapshot.exists()) {
     throw new DashboardAccessError('No performance record is linked to this salesman profile.');

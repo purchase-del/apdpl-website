@@ -1,5 +1,5 @@
 import { auth, onAuthStateChanged, signInWithPopup, signOut, googleProvider } from './firebase.js';
-import { loadAdminPerformance, DashboardAccessError } from './performance-data.js';
+import { loadAdminPerformance, verifyAdminAccess, DashboardAccessError } from './performance-data.js';
 
 /* APDPL Admin Performance Dashboard
    Layers: CONFIG → DataSource → Calc → Query → Render → Events. */
@@ -331,9 +331,7 @@ import { loadAdminPerformance, DashboardAccessError } from './performance-data.j
       const link = e.target.closest('a');
       if (link) document.querySelectorAll('.sidebar a').forEach((a) => a.classList.toggle('is-active', a === link));
     });
-    on('logoutButton', 'click', () => {
-      signOut(auth).catch(showGateError);
-    });
+    on('logoutButton', 'click', logout);
     on('syncExcelButton', 'click', syncExcelNow);
   }
 
@@ -354,18 +352,32 @@ import { loadAdminPerformance, DashboardAccessError } from './performance-data.j
     $('syncTimestamp').textContent = formatSyncTime(result.timestamp);
     $('syncUpdatedCount').textContent = result.updated_record_count == null ? '—' : String(result.updated_record_count);
     $('syncSkippedCount').textContent = result.skipped_record_count == null ? '—' : String(result.skipped_record_count);
-    $('syncWarnings').textContent = (result.warnings || []).join(' ');
-    $('syncErrors').textContent = (result.errors || []).join(' ') || (result.status === 'failed' ? 'Sync failed.' : 'No errors.');
+    $('syncWarnings').textContent = (result.warnings || []).length
+      ? `${result.warnings.length} warning(s). Review the local sync service log for details.`
+      : '';
+    $('syncErrors').textContent = (result.errors || []).length
+      ? 'The local sync reported an error. Review the local sync service log for details.'
+      : (result.status === 'failed' ? 'Local Excel sync failed.' : 'No errors.');
     $('syncErrors').hidden = result.status !== 'failed' && !(result.errors || []).length;
     $('syncExcelButton').disabled = result.status === 'running';
     $('syncExcelButton').textContent = result.status === 'running' ? 'Syncing…' : 'Sync Excel Now';
-    $('lastSynced').textContent = result.last_success_timestamp
-      ? formatSyncTime(result.last_success_timestamp)
-      : 'Not synced locally yet';
   }
 
   let dataMode = 'firestore';
   let activeUser = null;
+  let localPreviewEligible = false;
+
+  function setAdminHeaderEmail(email) {
+    const adminName = document.querySelector('.admin-name');
+    adminName.textContent = typeof email === 'string' && email.trim()
+      ? `Admin · ${email.trim()}`
+      : 'Admin';
+  }
+
+  function logout() {
+    setAdminHeaderEmail('');
+    signOut(auth).catch(showGateError);
+  }
 
   function showGate(message, state = 'signed-out') {
     $('dashboardApp').hidden = true;
@@ -373,22 +385,30 @@ import { loadAdminPerformance, DashboardAccessError } from './performance-data.j
     $('authGateMessage').textContent = message;
     $('googleSignInButton').hidden = state === 'denied';
     $('authSignOutButton').hidden = !activeUser;
-    $('localJsonPreviewButton').hidden = !(['localhost', '127.0.0.1', '::1'].includes(location.hostname) && state === 'network-error' && activeUser && activeUser.emailVerified === true);
+    $('localJsonPreviewButton').hidden = !(['localhost', '127.0.0.1', '::1'].includes(location.hostname) && state === 'network-error' && localPreviewEligible && activeUser && activeUser.emailVerified === true);
   }
 
   function showGateError(error) {
     showGate(error?.message || 'Could not complete the requested action.', 'network-error');
   }
 
-  async function loadDashboardData(mode = dataMode) {
+  async function loadDashboardData(mode = dataMode, expectedUser = auth.currentUser) {
+    if (mode === 'local' && (!localPreviewEligible || !activeUser || activeUser.emailVerified !== true || !isLocalHost())) return;
     try {
       const { records, recordCount } = mode === 'local'
         ? await DataSource.load()
         : await DataSource.load(await loadAdminPerformance());
+      if (mode === 'firestore' && auth.currentUser !== expectedUser) return;
+      if (mode === 'local' && (!localPreviewEligible || !activeUser || activeUser !== auth.currentUser)) return;
       dataMode = mode;
       $('dashboardApp').hidden = false;
       $('authGate').hidden = true;
+      setAdminHeaderEmail(activeUser?.emailVerified === true ? activeUser.email : '');
       $('sampleBadge').hidden = mode !== 'local';
+      $('lastSynced').textContent = mode === 'local' ? 'Local JSON preview' : 'Live Firestore';
+      $('dashboardFooter').textContent = mode === 'local'
+        ? 'Aushad Pharma Distributors Pvt Ltd · Local JSON preview · Not Firestore'
+        : 'Aushad Pharma Distributors Pvt Ltd · Live Firestore';
       $('context').textContent = mode === 'local' ? 'LOCAL JSON PREVIEW · NOT FIRESTORE' : 'Live Firestore performance data';
       state.records = records;
       const oldFrom = state.from, oldTo = state.to;
@@ -407,11 +427,25 @@ import { loadAdminPerformance, DashboardAccessError } from './performance-data.j
       if (recordCount !== undefined && recordCount !== records.length) console.warn(`JSON record_count (${recordCount}) differs from loaded salesman records (${records.length}).`);
       render();
     } catch (error) {
+      if (mode === 'firestore' && auth.currentUser !== expectedUser) return;
       console.error(error);
       if (error instanceof DashboardAccessError || String(error?.code || '').includes('permission-denied')) {
+        localPreviewEligible = false;
         showGate(error.message || 'This account is not authorized for the Admin Dashboard.', 'denied');
       } else {
-        showGate(`Could not load authorized Firestore data. ${error.message || 'Check your connection.'} Local JSON preview is clearly labeled and available only on localhost.`, 'network-error');
+        localPreviewEligible = false;
+        if (mode === 'firestore' && activeUser && ['localhost', '127.0.0.1', '::1'].includes(location.hostname)) {
+          try {
+            await verifyAdminAccess();
+            localPreviewEligible = true;
+          } catch (authorizationError) {
+            if (authorizationError instanceof DashboardAccessError || String(authorizationError?.code || '').includes('permission-denied')) {
+              showGate(authorizationError.message || 'This account is not authorized for the Admin Dashboard.', 'denied');
+              return;
+            }
+          }
+        }
+        showGate(`Could not load authorized Firestore data. ${error.message || 'Check your connection.'} Local JSON preview is clearly labeled and available only on localhost after Admin authorization.`, 'network-error');
       }
     }
   }
@@ -429,7 +463,7 @@ import { loadAdminPerformance, DashboardAccessError } from './performance-data.j
   }
 
   function notifyOtherDashboards(timestamp) {
-    const message = { type: 'performance-data-updated', timestamp };
+    const message = { type: 'local-json-updated', timestamp };
     if (syncChannel) syncChannel.postMessage(message);
     else {
       try { localStorage.setItem('apdpl-salesman-snapshot-updated', JSON.stringify(message)); }
@@ -474,21 +508,32 @@ import { loadAdminPerformance, DashboardAccessError } from './performance-data.j
       try { await signInWithPopup(auth, googleProvider); }
       catch (error) { showGateError(error); }
     });
-    $('authSignOutButton').addEventListener('click', () => signOut(auth).catch(showGateError));
-    $('localJsonPreviewButton').addEventListener('click', () => loadDashboardData('local'));
+    $('authSignOutButton').addEventListener('click', logout);
+    $('localJsonPreviewButton').addEventListener('click', () => {
+      if (localPreviewEligible && activeUser?.emailVerified === true && isLocalHost()) loadDashboardData('local');
+    });
     if (!isLocalHost()) document.querySelector('.manual-sync').hidden = true;
     if ('BroadcastChannel' in window) {
       syncChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
       syncChannel.onmessage = (event) => {
-        if (event.data && event.data.type === 'local-json-updated' && dataMode === 'local') loadDashboardData('local');
+        if (event.data && event.data.type === 'local-json-updated' && dataMode === 'local' && localPreviewEligible && activeUser) loadDashboardData('local');
       };
     }
     onAuthStateChanged(auth, async (user) => {
       activeUser = user || null;
-      if (!user) { showGate('Sign in with your authorized Google account to continue.'); return; }
-      if (user.emailVerified !== true) { showGate('This Google account must have a verified email address.', 'denied'); return; }
+      localPreviewEligible = false;
+      if (!user) {
+        setAdminHeaderEmail('');
+        showGate('Sign in with your authorized Google account to continue.');
+        return;
+      }
+      if (user.emailVerified !== true) {
+        setAdminHeaderEmail('');
+        showGate('This Google account must have a verified email address.', 'denied');
+        return;
+      }
       showGate('Checking Admin authorization…');
-      await loadDashboardData('firestore');
+      await loadDashboardData('firestore', user);
       if (isLocalHost()) await loadManualStatus();
     });
   }

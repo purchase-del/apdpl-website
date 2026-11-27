@@ -38,12 +38,14 @@ LOGGER.addHandler(logging.NullHandler())
 LOGGER.propagate = False
 
 STATIC_FILES = {
+    "/Salesman_Dahsboard/dashboard-entry.html": SERVICE_DIR / "dashboard-entry.html",
     "/Salesman_Dahsboard/admin-dashboard.html": SERVICE_DIR / "admin-dashboard.html",
     "/Salesman_Dahsboard/salesman-dashboard.html": SERVICE_DIR / "salesman-dashboard.html",
     "/Salesman_Dahsboard/css/admin-dashboard.css": SERVICE_DIR / "css" / "admin-dashboard.css",
     "/Salesman_Dahsboard/css/salesman-dashboard.css": SERVICE_DIR / "css" / "salesman-dashboard.css",
     "/Salesman_Dahsboard/js/admin-dashboard.js": SERVICE_DIR / "js" / "admin-dashboard.js",
     "/Salesman_Dahsboard/js/salesman-dashboard.js": SERVICE_DIR / "js" / "salesman-dashboard.js",
+    "/Salesman_Dahsboard/js/dashboard-entry.js": SERVICE_DIR / "js" / "dashboard-entry.js",
     "/Salesman_Dahsboard/js/firebase.js": SERVICE_DIR / "js" / "firebase.js",
     "/Salesman_Dahsboard/js/performance-data.js": SERVICE_DIR / "js" / "performance-data.js",
     "/Salesman_Dahsboard/data/sample-performance.json": JSON_PATH,

@@ -19,11 +19,18 @@ These are manual Firebase Console steps. The dashboards never create or change a
 
 Do not create an admin based only on an email address. Do not place service-account credentials in this project or browser code.
 
-## Salesman profile access
+## Salesman role mapping
 
-1. Run the trusted Python synchronization separately when approved. It writes performance records to `daily_performance/{Salesman_Key}` and salesman profiles to `salesmen/{Salesman_Key}`.
-2. The profile payload retains `Email_ID` and adds `Normalized_Email` for the verified-email lookup. The sync creates new profiles with `Role: Salesman` and `Account_Status: Unmapped`.
-3. In the Console, verify the profile and set `Account_Status` to `Active` only for a confirmed account mapping. Keep `Role` as `Salesman` and `Normalized_Email` as the trimmed lowercase email.
-4. A verified email matching zero or multiple active profiles is denied access. The dashboard does not select a profile from a URL or user-controlled key.
+1. After the user's Google account is verified in Firebase Authentication, copy its Firebase UID.
+2. In Cloud Firestore `(default)`, create `salesman_auth/{Firebase_UID}` with these fields:
 
-Blank source emails cannot be mapped to a Google account and remain inaccessible to the Salesman Dashboard until the source mapping is resolved.
+   | Field | Type | Value |
+   | --- | --- | --- |
+   | `Role` | string | `Salesman` |
+   | `Account_Status` | string | `Active` only after identity approval; otherwise `Unmapped` or `Inactive` |
+   | `Salesman_Key` | string | The exact existing key used by `salesmen/{Salesman_Key}` and `daily_performance/{Salesman_Key}` |
+
+3. Verify that the UID has no `admins/{Firebase_UID}` document. An account with both role documents is denied as ambiguous.
+4. Keep each `Salesman_Key` assigned to only one authorized Firebase UID. This uniqueness must be checked during trusted provisioning.
+
+The Python sync continues to write the source profile to `salesmen/{Salesman_Key}` and performance data to `daily_performance/{Salesman_Key}`. It does not create or modify `salesman_auth` authorization mappings. The dashboard role lookup uses the Firebase UID document path and does not use email matching, a URL, or browser-side role selection.

@@ -12,42 +12,61 @@ service cloud.firestore {
       return /databases/$(database)/documents/admins/$(adminUid);
     }
 
-    function isActiveAdmin() {
-      let path = adminDocumentPath(request.auth != null ? request.auth.uid : '');
-      return hasVerifiedEmail()
-        && exists(path)
-        && get(path).data.Role == 'Admin'
-        && get(path).data.Status == 'Active'
-        && get(path).data.Email_ID is string
-        && get(path).data.Email_ID.lower() == request.auth.token.email.lower();
+    function salesmanAuthDocumentPath(uid) {
+      return /databases/$(database)/documents/salesman_auth/$(uid);
     }
 
-    function isActiveSalesmanProfile(profile) {
+    function isActiveAdmin() {
+      let uid = request.auth != null ? request.auth.uid : '';
+      let adminPath = adminDocumentPath(uid);
+      let salesmanPath = salesmanAuthDocumentPath(uid);
       return hasVerifiedEmail()
-        && profile.Normalized_Email is string
-        && profile.Normalized_Email == request.auth.token.email.lower()
-        && profile.Role == 'Salesman'
-        && profile.Account_Status == 'Active';
+        && exists(adminPath)
+        && !exists(salesmanPath)
+        && get(adminPath).data.Role == 'Admin'
+        && get(adminPath).data.Status == 'Active'
+        && get(adminPath).data.Email_ID is string
+        && get(adminPath).data.Email_ID.trim().lower() == request.auth.token.email.trim().lower();
+    }
+
+    function isActiveSalesman(uid) {
+      let adminPath = adminDocumentPath(uid);
+      let salesmanPath = salesmanAuthDocumentPath(uid);
+      return hasVerifiedEmail()
+        && request.auth.uid == uid
+        && !exists(adminPath)
+        && exists(salesmanPath)
+        && get(salesmanPath).data.Role == 'Salesman'
+        && get(salesmanPath).data.Account_Status == 'Active'
+        && get(salesmanPath).data.Salesman_Key is string
+        && get(salesmanPath).data.Salesman_Key.trim().size() > 0;
     }
 
     function isOwnSalesmanProfile(salesmanKey) {
-      let path = /databases/$(database)/documents/salesmen/$(salesmanKey);
-      return hasVerifiedEmail()
-        && exists(path)
-        && isActiveSalesmanProfile(get(path).data);
+      return isActiveSalesman(request.auth != null ? request.auth.uid : '')
+        && get(salesmanAuthDocumentPath(request.auth.uid)).data.Salesman_Key == salesmanKey;
     }
 
     match /admins/{adminUid} {
-      allow get: if request.auth != null
-        && adminUid == request.auth.uid
-        && isActiveAdmin();
+      // A user may inspect only their own role record so the entry page can
+      // distinguish missing/inactive roles. This grants no dashboard data.
+      allow get: if hasVerifiedEmail()
+        && adminUid == request.auth.uid;
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /salesman_auth/{userUid} {
+      // UID-keyed mappings are readable only by their owner; browser writes are denied.
+      allow get: if hasVerifiedEmail() && userUid == request.auth.uid;
       allow list: if false;
       allow write: if false;
     }
 
     match /salesmen/{salesmanKey} {
-      allow get, list: if isActiveAdmin()
-        || isActiveSalesmanProfile(resource.data);
+      allow get: if isActiveAdmin()
+        || (isOwnSalesmanProfile(salesmanKey) && resource.data.Salesman_Key == salesmanKey);
+      allow list: if isActiveAdmin();
       allow write: if false;
     }
 

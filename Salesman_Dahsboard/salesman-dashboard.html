@@ -43,7 +43,7 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="demo-note"><span class="demo-dot"></span> Sample data dashboard</div>
+        <div class="demo-note"><span class="demo-dot"></span> <span id="dataModeNote">Authenticated dashboard</span></div>
         <button class="nav-link logout-button" id="logoutButton" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
           <span>Logout</span>
@@ -63,7 +63,7 @@
         <div class="topbar-spacer"></div>
         <div class="sync-info">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M7 14h2m3 0h2m-7 3h2m3 0h2"/></svg>
-          <span><small>Data Source :</small> <strong id="lastSynced">Loading local JSON…</strong></span>
+          <span><small>Data Source :</small> <strong id="lastSynced">Waiting for sign-in…</strong></span>
           <span class="sync-indicator" aria-hidden="true">✓</span>
         </div>
         <div class="notification-wrap">
@@ -73,7 +73,7 @@
           </button>
           <div class="notification-panel" id="notificationPanel" hidden>
             <strong>You’re all caught up</strong>
-            <p>This sample dashboard has no new notifications.</p>
+            <p>You have no new notifications.</p>
           </div>
         </div>
       </header>

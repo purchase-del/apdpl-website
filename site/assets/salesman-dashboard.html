@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06295a">
+  <meta name="description" content="Sample individual salesman performance dashboard for Aushad Pharma Distributors.">
+  <title>My Performance | Aushad Pharma</title>
+  <link rel="icon" href="aushad-logo.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="salesman-dashboard.css">
+  <script type="module" src="salesman-dashboard.js"></script>
+</head>
+<body>
+  <section class="auth-gate" id="authGate" aria-labelledby="authGateTitle">
+    <img src="aushad-logo.png" alt="Aushad Pharma">
+    <h1 id="authGateTitle">Salesman Dashboard Sign In</h1>
+    <p id="authGateMessage" role="status" aria-live="polite">Checking your sign-in status…</p>
+    <button id="googleSignInButton" type="button">Sign in with Google</button>
+    <button id="localJsonPreviewButton" type="button" hidden>Open Local JSON Preview</button>
+    <button id="authSignOutButton" type="button" hidden>Sign out</button>
+  </section>
+  <div id="dashboardApp" hidden>
+  <div class="dashboard-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <nav class="side-nav">
+        <a class="nav-link is-active" href="#dashboard" aria-current="page">
+          <svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a class="nav-link" href="#performance">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6h3v6zm6.500 0V9h3v11zm6.500 0V4h3v16z"/></svg>
+          <span>My Performance</span>
+        </a>
+        <a class="nav-link" href="#customer-development">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20zM17 5.5a3 3 0 0 1 0 5.8M17 14a4.5 4.5 0 0 1 3.5 4.4V20h-3"/></svg>
+          <span>UOB &amp; New UOB</span>
+        </a>
+        <a class="nav-link" href="#profile">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-1.5a7 7 0 0 1 14 0V21z"/></svg>
+          <span>Profile</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="demo-note"><span class="demo-dot"></span> <span id="dataModeNote">Authenticated dashboard</span></div>
+        <button class="nav-link logout-button" id="logoutButton" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content" id="dashboard">
+      <header class="topbar">
+        <a class="mobile-brand" href="#dashboard" aria-label="Aushad Pharma dashboard home">
+          <img src="aushad-logo.png" alt="Aushad Group of Pharmacies">
+        </a>
+        <div class="title-block">
+          <strong>AUSHAD PHARMA DISTRIBUTORS PVT LTD</strong>
+          <span>Salesman Performance Dashboard</span>
+        </div>
+        <div class="topbar-spacer"></div>
+        <div class="sync-info">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M7 14h2m3 0h2m-7 3h2m3 0h2"/></svg>
+          <span><small>Data Source :</small> <strong id="lastSynced">Waiting for sign-in…</strong></span>
+          <span class="sync-indicator" aria-hidden="true">✓</span>
+        </div>
+        <div class="notification-wrap">
+          <button class="icon-button" id="notificationButton" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            <span class="notification-dot" aria-hidden="true"></span>
+          </button>
+          <div class="notification-panel" id="notificationPanel" hidden>
+            <strong>You’re all caught up</strong>
+            <p>You have no new notifications.</p>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-content">
+        <section class="local-test-controls panel" aria-label="Authenticated account status">
+          <p id="dataStatus" role="status" aria-live="polite">Waiting for account authorization…</p>
+        </section>
+        <section class="profile-rank-grid" id="profile" aria-label="Salesman profile and rank">
+          <div class="profile-card">
+            <div class="avatar-placeholder" role="img" aria-label="Google profile photo placeholder">
+              <span id="avatarInitials">—</span>
+            </div>
+            <div class="profile-details">
+              <h1 id="welcomeTitle">Salesman: <span id="salesmanName">Loading…</span> <span class="wave" aria-hidden="true">👋</span></h1>
+              <span id="headingName" hidden></span>
+            </div>
+          </div>
+          <div class="rank-card" aria-live="polite">
+            <svg class="trophy" viewBox="0 0 64 64" aria-hidden="true"><path class="leaf" d="M14 12C2 26 5 48 24 56M50 12c12 14 9 36-10 44"/><path class="cup" d="M21 12h22v10c0 8-5 13-11 13s-11-5-11-13zM29 34h6v9h-6zM22 43h20v7H22z"/><path class="handle" d="M21 16h-6c0 8 3 11 8 11m20-11h6c0 8-3 11-8 11"/></svg>
+            <div>
+              <p>Your Sales Rank</p>
+              <div class="rank-ribbon"><span id="rankLetter">—</span> - <span id="rankName">Loading</span></div>
+              <span id="rankMedal" hidden>A</span><span id="rankThreshold" hidden>80% and above</span>
+            </div>
+          </div>
+          <div class="overall-box">
+            <p>Overall Achievement</p>
+            <strong data-mirror="overallAchievement">—</strong>
+          </div>
+        </section>
+
+        <section class="kpi-grid" aria-label="Performance key figures">
+          <article class="kpi-card kpi-blue">
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="8.5"/><circle cx="11" cy="13" r="4.5"/><path d="m11 13 7-7m0 0V2.5M18 6h3.5"/></svg></div>
+            <div><p>Total Target</p><strong id="totalTarget">—</strong></div>
+          </article>
+          <article class="kpi-card kpi-green">
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21v-6m6 6v-9m6 9V10M3 10l6-5 4 3 7-5m-5 0h5v5"/></svg></div>
+            <div><p>Total Achievement</p><strong id="totalAchievement">—</strong></div>
+          </article>
+          <article class="kpi-card kpi-highlight">
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="seal" d="m12 1 2.700 2.1 3.4-.2 1 3.2 2.800 1.900-1.100 3.200 1.100 3.200-2.800 1.900-1 3.200-3.400-.2L12 23l-2.700-2.100-3.4.2-1-3.2-2.800-1.900 1.100-3.200-1.1-3.200 2.800-1.900 1-3.200 3.400.2z"/><path class="mark" d="m8.500 15.500 7-7M8.600 8.9h.1M15.300 15.200h.1"/></svg></div>
+            <div><p>Overall Achievement</p><strong id="overallAchievement">—</strong></div>
+          </article>
+          <article class="kpi-card kpi-violet">
+            <div class="kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><circle cx="4.500" cy="10" r="2.300"/><circle cx="19.500" cy="10" r="2.300"/><path d="M6.500 20v-2a5.500 5.500 0 0 1 11 0v2zM1 19v-1.500A3.500 3.500 0 0 1 6 14.300V19zm22 0v-1.500a3.500 3.500 0 0 0-5-3.200V19z"/></svg></div>
+            <div><p>Total UOB</p><strong id="totalUob">—</strong></div>
+          </article>
+        </section>
+
+        <div class="tables-grid">
+          <section class="data-section panel" id="performance" aria-labelledby="performanceTitle">
+            <div class="section-heading">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 16.500l9 5 9-5"/></svg>
+              <h2 id="performanceTitle">Business Performance – By Product</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="product-table">
+                <caption class="sr-only">Target, achievement and achievement percentage by product</caption>
+                <thead><tr><th scope="col">Product</th><th scope="col" class="numeric">Target</th><th scope="col" class="numeric">Achievement</th><th scope="col" class="numeric">Achievement %</th></tr></thead>
+                <tbody id="performanceRows"></tbody>
+                <tfoot id="performanceTotal"></tfoot>
+              </table>
+            </div>
+          </section>
+
+          <section class="data-section panel" id="customer-development" aria-labelledby="customerTitle">
+            <div class="section-heading">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.500 20v-1.500a5.500 5.500 0 0 1 11 0V20zM17 5.500a3 3 0 0 1 0 5.800M17 14a4.500 4.500 0 0 1 3.500 4.400V20h-3"/></svg>
+              <h2 id="customerTitle">Customer Development (UOB)</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="uob-table">
+                <caption class="sr-only">Unique outlets billed and new unique outlets billed by product</caption>
+                <thead><tr><th scope="col"><span class="sr-only">Product</span></th><th scope="col" class="numeric">UOB</th><th scope="col" class="numeric">New UOB</th></tr></thead>
+                <tbody id="customerRows"></tbody>
+                <tfoot id="customerTotal"></tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <section class="insight-card panel" aria-labelledby="insightTitle">
+          <div class="insight-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="8.5"/><circle cx="11" cy="13" r="4.5"/><path d="m11 13 7-7m0 0V2.5M18 6h3.5"/></svg></div>
+          <div class="insight-copy">
+            <h2 id="insightTitle">Performance Insight</h2>
+            <p id="insightText">Performance insight will appear when the local record loads.</p>
+            <span id="insightRank" hidden>A · Achiever</span>
+          </div>
+          <div class="rank-classification">
+            <h3><span class="star" aria-hidden="true">★</span> Rank Classification <span>(Based on Overall Achievement %)</span></h3>
+            <div class="rank-scale" aria-label="Rank thresholds">
+              <span class="rank-scale-item rank-a"><b>A – Achiever</b><small>(≥ 80%)</small></span>
+              <span class="rank-scale-item rank-b"><b>B – Progressive</b><small>(70% – 79.99%)</small></span>
+              <span class="rank-scale-item rank-c"><b>C – Developing</b><small>(50% – 69.99%)</small></span>
+              <span class="rank-scale-item rank-d"><b>D – Needs Focus</b><small>(&lt; 50%)</small></span>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    </main>
+  </div>
+  </div>
+</body>
+</html>
