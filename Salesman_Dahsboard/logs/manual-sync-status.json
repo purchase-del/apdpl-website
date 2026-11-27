@@ -1,0 +1,12 @@
+{
+  "status": "success",
+  "timestamp": "2026-11-27T21:15:23+05:30",
+  "last_success_timestamp": "2026-11-27T21:15:23+05:30",
+  "updated_record_count": 24,
+  "skipped_record_count": 4,
+  "warnings": [
+    "3 aggregate rows skipped.",
+    "1 rows with missing or invalid identifiers skipped."
+  ],
+  "errors": []
+}

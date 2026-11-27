@@ -1,0 +1,52 @@
+2026-11-27 18:28:03,814 INFO Synchronization started: sync_id=1f5c7277cec8420088e206901b8bdac6 dry_run=True
+2026-11-27 18:28:03,815 INFO Configuration file: E:\Project\APDPL_Website\apdpl-website\Salesman_Dahsboard\config\sync_config.example.json
+2026-11-27 18:28:03,815 INFO Workbook path: E:\Salesman_Dashboard\02_Reports\Unit Daily Report.xlsm
+2026-11-27 18:29:28,069 WARNING Skipped Excel row 18: missing Salesman_Key (salesman name='Anil Kumar ')
+2026-11-27 18:29:28,072 INFO Skipped Excel row 27: aggregate row 'Aushad Other'
+2026-11-27 18:29:28,073 INFO Skipped Excel row 28: aggregate row 'Shivhari Other'
+2026-11-27 18:29:28,074 INFO Skipped Excel row 29: aggregate row 'Vani Other'
+2026-11-27 18:29:28,075 WARNING 8 formula cell(s) in New_UOB_Pharma have no cached value; they will be represented as null
+2026-11-27 18:29:28,076 WARNING 20 formula cell(s) in New_UOB_Pl have no cached value; they will be represented as null
+2026-11-27 18:29:28,076 WARNING 26 formula cell(s) in New_UOB_Zenvito have no cached value; they will be represented as null
+2026-11-27 18:29:28,076 INFO Snapshot summary: rows=28 valid=24 skipped=4 blank_emails=4 status=DRY RUN - no Firestore writes
+2026-11-27 18:29:28,076 INFO Dry run completed; Firebase was not initialized or contacted.
+2026-11-27 18:29:28,076 INFO Synchronization ended: sync_id=1f5c7277cec8420088e206901b8bdac6 duration_seconds=84.26
+2026-11-27 18:30:07,856 INFO Synchronization started: sync_id=5f9ab36f2d2e4ea7b0e31aa83f15e7fd dry_run=True
+2026-11-27 18:30:07,856 INFO Configuration file: E:\Project\APDPL_Website\apdpl-website\Salesman_Dahsboard\config\sync_config.example.json
+2026-11-27 18:30:07,857 INFO Workbook path: E:\Salesman_Dashboard\02_Reports\Unit Daily Report.xlsm
+2026-11-27 18:30:20,915 WARNING Skipped Excel row 18: missing Salesman_Key (salesman name='Anil Kumar ')
+2026-11-27 18:30:20,920 INFO Skipped Excel row 27: aggregate row 'Aushad Other'
+2026-11-27 18:30:20,920 INFO Skipped Excel row 28: aggregate row 'Shivhari Other'
+2026-11-27 18:30:20,921 INFO Skipped Excel row 29: aggregate row 'Vani Other'
+2026-11-27 18:30:20,922 WARNING 8 formula cell(s) in New_UOB_Pharma have no cached value; they will be represented as null
+2026-11-27 18:30:20,922 WARNING 20 formula cell(s) in New_UOB_Pl have no cached value; they will be represented as null
+2026-11-27 18:30:20,922 WARNING 26 formula cell(s) in New_UOB_Zenvito have no cached value; they will be represented as null
+2026-11-27 18:30:20,923 INFO Snapshot summary: rows=28 valid=24 skipped=4 blank_emails=4 status=DRY RUN - no Firestore writes
+2026-11-27 18:30:20,923 INFO Dry run completed; Firebase was not initialized or contacted.
+2026-11-27 18:30:20,923 INFO Synchronization ended: sync_id=5f9ab36f2d2e4ea7b0e31aa83f15e7fd duration_seconds=13.07
+2026-11-27 18:33:21,263 INFO Synchronization started: sync_id=a43c383a35a54c45811f30bcdc239ef8 dry_run=True
+2026-11-27 18:33:21,263 INFO Configuration file: E:\Project\APDPL_Website\apdpl-website\Salesman_Dahsboard\config\sync_config.example.json
+2026-11-27 18:33:21,264 INFO Workbook path: E:\Salesman_Dashboard\02_Reports\Unit Daily Report.xlsm
+2026-11-27 18:33:33,806 WARNING Skipped Excel row 18: missing Salesman_Key (salesman name='Anil Kumar ')
+2026-11-27 18:33:33,810 INFO Skipped Excel row 27: aggregate row 'Aushad Other'
+2026-11-27 18:33:33,810 INFO Skipped Excel row 28: aggregate row 'Shivhari Other'
+2026-11-27 18:33:33,811 INFO Skipped Excel row 29: aggregate row 'Vani Other'
+2026-11-27 18:33:33,813 WARNING 8 formula cell(s) in New_UOB_Pharma have no cached value; they will be represented as null
+2026-11-27 18:33:33,813 WARNING 20 formula cell(s) in New_UOB_Pl have no cached value; they will be represented as null
+2026-11-27 18:33:33,813 WARNING 26 formula cell(s) in New_UOB_Zenvito have no cached value; they will be represented as null
+2026-11-27 18:33:33,813 INFO Snapshot summary: rows=28 valid=24 skipped=4 blank_emails=4 status=DRY RUN - no Firestore writes
+2026-11-27 18:33:33,813 INFO Dry run completed; Firebase was not initialized or contacted.
+2026-11-27 18:33:33,813 INFO Synchronization ended: sync_id=a43c383a35a54c45811f30bcdc239ef8 duration_seconds=12.55
+2026-11-27 18:38:55,706 INFO Synchronization started: sync_id=0d1126af257c44528f015be1dc6d9064 dry_run=True
+2026-11-27 18:38:55,706 INFO Configuration file: E:\Project\APDPL_Website\apdpl-website\Salesman_Dahsboard\config\sync_config.example.json
+2026-11-27 18:38:55,707 INFO Workbook path: E:\Salesman_Dashboard\02_Reports\Unit Daily Report.xlsm
+2026-11-27 18:39:09,193 WARNING Skipped Excel row 18: missing Salesman_Key (salesman name='Anil Kumar ')
+2026-11-27 18:39:09,198 INFO Skipped Excel row 27: aggregate row 'Aushad Other'
+2026-11-27 18:39:09,198 INFO Skipped Excel row 28: aggregate row 'Shivhari Other'
+2026-11-27 18:39:09,199 INFO Skipped Excel row 29: aggregate row 'Vani Other'
+2026-11-27 18:39:09,200 WARNING 8 formula cell(s) in New_UOB_Pharma have no cached value; they will be represented as null
+2026-11-27 18:39:09,200 WARNING 20 formula cell(s) in New_UOB_Pl have no cached value; they will be represented as null
+2026-11-27 18:39:09,200 WARNING 26 formula cell(s) in New_UOB_Zenvito have no cached value; they will be represented as null
+2026-11-27 18:39:09,201 INFO Snapshot summary: rows=28 valid=24 skipped=4 blank_emails=4 status=DRY RUN - no Firestore writes
+2026-11-27 18:39:09,201 INFO Dry run completed; Firebase was not initialized or contacted.
+2026-11-27 18:39:09,202 INFO Synchronization ended: sync_id=0d1126af257c44528f015be1dc6d9064 duration_seconds=13.50

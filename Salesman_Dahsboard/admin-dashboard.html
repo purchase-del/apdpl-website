@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06295a">
+  <title>Admin Performance Dashboard | Aushad Pharma</title>
+  <link rel="icon" href="../site/assets/aushad-logo.png">
+  <link rel="stylesheet" href="css/admin-dashboard.css">
+  <script type="module" src="js/admin-dashboard.js"></script>
+</head>
+<body>
+  <section class="auth-gate" id="authGate" aria-labelledby="authGateTitle">
+    <img src="../site/assets/aushad-logo.png" alt="Aushad Pharma">
+    <h1 id="authGateTitle">Admin Dashboard Sign In</h1>
+    <p id="authGateMessage" role="status" aria-live="polite">Checking your sign-in status…</p>
+    <button id="googleSignInButton" type="button">Sign in with Google</button>
+    <button id="localJsonPreviewButton" type="button" hidden>Open Local JSON Preview</button>
+    <button id="authSignOutButton" type="button" hidden>Sign out</button>
+  </section>
+  <div id="dashboardApp" hidden>
+  <header class="topbar">
+    <a class="brand" href="#overview"><img src="../site/assets/aushad-logo.png" alt="Aushad Pharma"></a>
+    <div class="title-block">
+      <h1>Admin Performance Dashboard</h1>
+      <p>Aushad Pharma Distributors Pvt Ltd</p>
+    </div>
+    <span class="sample-badge" id="sampleBadge" hidden>LOCAL JSON PREVIEW · NOT FIRESTORE</span>
+    <div class="sync"><small>Last synchronized</small><strong id="lastSynced">—</strong></div>
+    <div class="notify">
+      <button class="icon-btn" id="notifyButton" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notifyPanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+      </button>
+      <div class="notify-panel" id="notifyPanel" hidden>No new notifications. This dashboard is showing sample data.</div>
+    </div>
+    <div class="admin" title="Admin profile placeholder"><span class="avatar" aria-hidden="true">AD</span><span class="admin-name">Admin</span></div>
+    <button class="logout" id="logoutButton" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h7v18h-7"/></svg><span>Logout</span>
+    </button>
+  </header>
+
+  <nav class="sidebar" aria-label="Sections">
+    <a href="#overview" class="is-active">Overview</a>
+    <a href="#products">Products</a>
+    <a href="#salesmen">Salesmen</a>
+  </nav>
+
+  <main class="main" id="overview">
+    <section class="filters panel" aria-label="Filters">
+      <label>Distributor<select id="distributorFilter"></select></label>
+      <label>Period
+        <select id="periodFilter">
+          <option value="current">Latest Snapshot</option>
+          <option value="previous">Previous Month</option>
+          <option value="ytd">YTD</option>
+          <option value="custom">Custom Period</option>
+        </select>
+      </label>
+      <label class="custom" hidden>From<select id="fromMonth"></select></label>
+      <label class="custom" hidden>To<select id="toMonth"></select></label>
+      <label class="search">Search salesman<input id="searchInput" type="search" placeholder="Name or code" autocomplete="off"></label>
+      <label>Rank
+        <select id="rankFilter">
+          <option value="all">All</option>
+          <option value="A">A – Achiever</option>
+          <option value="B">B – Progressive</option>
+          <option value="C">C – Developing</option>
+          <option value="D">D – Needs Focus</option>
+        </select>
+      </label>
+      <button id="resetButton" type="button">Reset</button>
+    </section>
+    <section class="manual-sync panel" aria-labelledby="manualSyncTitle">
+      <div class="manual-sync-heading">
+        <div>
+          <h2 id="manualSyncTitle">Manual Excel Sync</h2>
+          <p>Local JSON only · Reads the latest Salesman Snapshot workbook. This does not update Firestore.</p>
+        </div>
+        <button class="sync-button" id="syncExcelButton" type="button">Sync Excel Now</button>
+      </div>
+      <div class="sync-metrics" aria-live="polite">
+        <div><small>Status</small><strong id="syncState">Checking local service…</strong></div>
+        <div><small>Sync timestamp</small><strong id="syncTimestamp">—</strong></div>
+        <div><small>Updated records</small><strong id="syncUpdatedCount">—</strong></div>
+        <div><small>Skipped records</small><strong id="syncSkippedCount">—</strong></div>
+      </div>
+      <div class="sync-messages">
+        <p id="syncWarnings" role="status" aria-live="polite"></p>
+        <p id="syncErrors" class="sync-error" role="alert" aria-live="assertive"></p>
+      </div>
+    </section>
+    <p class="context" id="context" role="status" aria-live="polite">Loading…</p>
+
+    <section class="kpis" aria-label="Key figures">
+      <article class="kpi blue"><p>Total Target</p><strong id="kpiTarget">—</strong></article>
+      <article class="kpi green"><p>Total Achievement</p><strong id="kpiAchievement">—</strong></article>
+      <article class="kpi amber"><p>Overall Achievement %</p><strong id="kpiPercent">—</strong></article>
+      <article class="kpi violet"><p id="kpiUobLabel">Total UOB</p><strong id="kpiUob">—</strong></article>
+      <article class="kpi teal"><p>Total New UOB</p><strong id="kpiNewUob">—</strong></article>
+    </section>
+
+    <div class="summary" id="products">
+      <section class="panel">
+        <h2>Product Performance Summary</h2>
+        <div class="scroll">
+          <table class="product-table">
+            <thead><tr><th scope="col">Product</th><th scope="col">Target</th><th scope="col">Achievement</th><th scope="col">Achievement %</th></tr></thead>
+            <tbody id="productRows"></tbody>
+            <tfoot id="productTotal"></tfoot>
+          </table>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Rank Distribution</h2>
+        <ul class="ranks" id="rankSummary"></ul>
+      </section>
+    </div>
+
+    <section class="panel salesmen" id="salesmen">
+      <div class="section-head">
+        <h2>Salesman Performance</h2>
+        <p>Select a column heading to sort. Select a row for details.</p>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Salesman performance table">
+        <table class="sales-table">
+          <thead id="salesHead"></thead>
+          <tbody id="salesRows"></tbody>
+          <tfoot id="salesTotal"></tfoot>
+        </table>
+      </div>
+    </section>
+    <footer>Aushad Pharma Distributors Pvt Ltd · Local JSON test data</footer>
+  </main>
+
+  <dialog class="drawer" id="detail" aria-labelledby="detailName">
+    <div id="detailBody"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  </div>
+</body>
+</html>

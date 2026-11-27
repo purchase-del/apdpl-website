@@ -1,0 +1,11 @@
+{
+  "firebase_project_id": "YOUR_FIREBASE_PROJECT_ID",
+  "service_account_path": "E:\\APDPL_Private\\firebase-service-account.json",
+  "workbook_path": "E:\\Salesman_Dashboard\\02_Reports\\Unit Daily Report.xlsm",
+  "worksheet_name": "Salesman Snapshot",
+  "collections": {
+    "salesmen": "salesmen",
+    "daily_performance": "daily_performance",
+    "sync_history": "sync_history"
+  }
+}

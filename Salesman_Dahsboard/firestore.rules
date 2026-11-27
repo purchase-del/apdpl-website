@@ -1,0 +1,77 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function hasVerifiedEmail() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function adminDocumentPath(adminUid) {
+      return /databases/$(database)/documents/admins/$(adminUid);
+    }
+
+    function isActiveAdmin() {
+      let path = adminDocumentPath(request.auth != null ? request.auth.uid : '');
+      return hasVerifiedEmail()
+        && exists(path)
+        && get(path).data.Role == 'Admin'
+        && get(path).data.Status == 'Active'
+        && get(path).data.Email_ID is string
+        && get(path).data.Email_ID.lower() == request.auth.token.email.lower();
+    }
+
+    function isActiveSalesmanProfile(profile) {
+      return hasVerifiedEmail()
+        && profile.Normalized_Email is string
+        && profile.Normalized_Email == request.auth.token.email.lower()
+        && profile.Role == 'Salesman'
+        && profile.Account_Status == 'Active';
+    }
+
+    function isOwnSalesmanProfile(salesmanKey) {
+      let path = /databases/$(database)/documents/salesmen/$(salesmanKey);
+      return hasVerifiedEmail()
+        && exists(path)
+        && isActiveSalesmanProfile(get(path).data);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if request.auth != null
+        && adminUid == request.auth.uid
+        && isActiveAdmin();
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /salesmen/{salesmanKey} {
+      allow get, list: if isActiveAdmin()
+        || isActiveSalesmanProfile(resource.data);
+      allow write: if false;
+    }
+
+    match /daily_performance/{salesmanKey} {
+      allow get: if isActiveAdmin()
+        || (
+          isOwnSalesmanProfile(salesmanKey)
+          && resource.data.Salesman_Key == salesmanKey
+        );
+      allow list: if isActiveAdmin();
+      allow write: if false;
+    }
+
+    match /sync_history/{syncId} {
+      allow get, list: if isActiveAdmin();
+      allow write: if false;
+    }
+
+    match /system/{documentId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
