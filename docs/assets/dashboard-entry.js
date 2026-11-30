@@ -5,7 +5,7 @@ import {
   signInWithPopup,
   signOut
 } from './firebase.js';
-import { resolveDashboardRole } from './performance-data.js';
+import { dashboardPathForRole, resolveDashboardRole } from './performance-data.js';
 
 const statusElement = document.getElementById('entryStatus');
 const signInButton = document.getElementById('googleSignInButton');
@@ -53,8 +53,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const access = await resolveDashboardRole();
     if (version !== authStateVersion || auth.currentUser !== user) return;
-    const target = access.role === 'Admin' ? './admin-dashboard.html' : './salesman-dashboard.html';
-    window.location.replace(target);
+    window.location.replace(dashboardPathForRole(access.role));
   } catch (error) {
     if (version !== authStateVersion || auth.currentUser !== user) return;
     statusElement.textContent = error?.message || 'Access denied. No unique active dashboard role is assigned.';

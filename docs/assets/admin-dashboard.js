@@ -1,5 +1,5 @@
 import { auth, onAuthStateChanged, signInWithPopup, signOut, googleProvider } from './firebase.js';
-import { loadAdminPerformance, verifyAdminAccess, DashboardAccessError } from './performance-data.js';
+import { loadAdminPerformance, verifyAdminAccess, resolveDashboardRole, dashboardPathForRole, DashboardAccessError } from './performance-data.js';
 
 /* APDPL Admin Performance Dashboard
    Layers: CONFIG → DataSource → Calc → Query → Render → Events. */
@@ -430,6 +430,17 @@ import { loadAdminPerformance, verifyAdminAccess, DashboardAccessError } from '.
       if (mode === 'firestore' && auth.currentUser !== expectedUser) return;
       console.error(error);
       if (error instanceof DashboardAccessError || String(error?.code || '').includes('permission-denied')) {
+        if (mode === 'firestore' && expectedUser && auth.currentUser === expectedUser) {
+          try {
+            const access = await resolveDashboardRole();
+            if (access.role === 'Salesman' && auth.currentUser === expectedUser) {
+              window.location.replace(dashboardPathForRole(access.role));
+              return;
+            }
+          } catch (_roleError) {
+            // Keep the Admin gate closed unless the shared resolver validates a Salesman role.
+          }
+        }
         localPreviewEligible = false;
         showGate(error.message || 'This account is not authorized for the Admin Dashboard.', 'denied');
       } else {

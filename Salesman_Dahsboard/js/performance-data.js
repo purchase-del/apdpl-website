@@ -10,18 +10,13 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 import { auth, db } from './firebase.js';
+import { DashboardAccessError, resolveDashboardRoleFromRecords, dashboardPathForRole } from './dashboard-role.mjs';
 
 const ADMIN_COLLECTION = 'admins';
 const SALESMAN_AUTH_COLLECTION = 'salesman_auth';
 const PERFORMANCE_COLLECTION = 'daily_performance';
 
-export class DashboardAccessError extends Error {
-  constructor(message, code = 'dashboard/access-denied') {
-    super(message);
-    this.name = 'DashboardAccessError';
-    this.code = code;
-  }
-}
+export { DashboardAccessError, dashboardPathForRole };
 
 function requireCurrentIdentity() {
   const user = auth.currentUser;
@@ -66,37 +61,12 @@ export async function resolveDashboardRole() {
     throw new DashboardAccessError('The signed-in account changed. Please try again.');
   }
 
-  if (adminSnapshot.exists() && salesmanAuthSnapshot.exists()) {
-    throw new DashboardAccessError('This account has conflicting dashboard role records. Contact an administrator.');
-  }
-
-  if (adminSnapshot.exists()) {
-    const admin = adminSnapshot.data();
-    if (
-      admin.Role !== 'Admin' ||
-      admin.Status !== 'Active' ||
-      typeof admin.Email_ID !== 'string' ||
-      admin.Email_ID.trim().toLowerCase() !== email
-    ) {
-      throw new DashboardAccessError('This account is not authorized for the Admin Dashboard.');
-    }
-    return { role: 'Admin', uid: user.uid, email };
-  }
-
-  if (salesmanAuthSnapshot.exists()) {
-    const mapping = salesmanAuthSnapshot.data();
-    if (
-      mapping.Role !== 'Salesman' ||
-      mapping.Account_Status !== 'Active' ||
-      typeof mapping.Salesman_Key !== 'string' ||
-      !mapping.Salesman_Key.trim()
-    ) {
-      throw new DashboardAccessError('This account is not authorized for the Salesman Dashboard.');
-    }
-    return { role: 'Salesman', uid: user.uid, salesmanKey: mapping.Salesman_Key };
-  }
-
-  throw new DashboardAccessError('No active dashboard role is assigned to this account.');
+  return resolveDashboardRoleFromRecords({
+    uid: user.uid,
+    email,
+    adminRecord: adminSnapshot.exists() ? adminSnapshot.data() : null,
+    salesmanMapping: salesmanAuthSnapshot.exists() ? salesmanAuthSnapshot.data() : null
+  });
 }
 
 function toPerformanceRecord(documentSnapshot) {
