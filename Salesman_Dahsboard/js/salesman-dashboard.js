@@ -1,7 +1,10 @@
 import { auth, onAuthStateChanged, signInWithPopup, signOut, googleProvider } from './firebase.js';
 import { loadSalesmanPerformance, resolveActiveSalesmanMapping, DashboardAccessError } from './performance-data.js';
+import { startSyncStatus } from './sync-status.mjs';
 
 'use strict';
+
+startSyncStatus(document.getElementById('syncStatus'));
 
   var sampleData = null;
   var statusLabel = 'Loaded';

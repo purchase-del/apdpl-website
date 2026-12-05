@@ -24,6 +24,7 @@ from firebase_admin import firestore
 from google.auth.transport.requests import AuthorizedSession, Request
 
 import sync_excel_to_firebase as sync
+import sync_status_publisher
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -320,6 +321,13 @@ def main() -> int:
         if result.returncode:
             logger.error("Existing sync command failed with exit code %s.", result.returncode)
             return result.returncode
+        try:
+            sync_status_publisher.publish_latest_successful_sync(db, logger)
+        except Exception as exc:
+            logger.error(
+                "Sync succeeded, but sanitized status publishing failed: %s",
+                type(exc).__name__,
+            )
         logger.info("Scheduled sync completed successfully; verified pre-upload backup=%s", backup_path)
         return 0
     except Exception as exc:

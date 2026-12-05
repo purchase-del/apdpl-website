@@ -1,9 +1,12 @@
 import { auth, onAuthStateChanged, signInWithPopup, signOut, googleProvider } from './firebase.js';
 import { loadAdminPerformance, verifyAdminAccess, resolveDashboardRole, dashboardPathForRole, DashboardAccessError } from './performance-data.js';
+import { startSyncStatus } from './sync-status.mjs';
 
 /* APDPL Admin Performance Dashboard
    Layers: CONFIG → DataSource → Calc → Query → Render → Events. */
 'use strict';
+
+startSyncStatus(document.getElementById('syncStatus'));
 
   /* ---------- CONFIG ---------- */
   const CONFIG = {

@@ -28,6 +28,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .title-block span { font-size: 20px; }
 .topbar-spacer { flex: 1; }
 .sync-info { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-radius: 24px; background: #eef2f8; font-size: 16px; white-space: nowrap; }
+.sync-info.sync-status { display: block; min-width: 0; max-width: min(36vw, 360px); overflow: hidden; color: var(--green); font-size: 11px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; }
+.sync-info.sync-status[data-state="pending"], .sync-info.sync-status[data-state="unavailable"] { color: #5b6880; }
 .sync-info small { font-size: inherit; }
 .sync-info strong { font-weight: 500; }
 .sync-indicator { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; background: #12a150; font-weight: 800; animation: pulse 2s infinite; }
@@ -170,6 +172,7 @@ tfoot td:last-child { border-radius: 0 0 12px 0; }
   :root { --top: 80px; --side: 210px; }
   .title-block { padding-left: 22px; } .title-block strong { font-size: 18px; } .title-block span { font-size: 15px; }
   .sync-info { font-size: 13px; }
+  .sync-info.sync-status { white-space: normal; overflow-wrap: anywhere; }
   .topbar { padding-right: 20px; } .notification-wrap { margin-left: 18px; padding-left: 18px; }
   .nav-link { gap: 14px; padding: 0 14px; font-size: 14px; }
   .profile-rank-grid { gap: 18px; padding-left: 24px; padding-right: 18px; }
@@ -203,6 +206,7 @@ tfoot td:last-child { border-radius: 0 0 12px 0; }
   .mobile-brand img { max-height: 46px; max-width: 120px; }
   .title-block, .sync-info small { display: none; }
   .sync-info { gap: 7px; padding: 6px 10px; font-size: 11px; }
+  .sync-info.sync-status { max-width: 44vw; font-size: 10px; white-space: normal; overflow-wrap: anywhere; }
   .sync-info svg { display: none; }
   .sync-indicator { width: 20px; height: 20px; }
   .notification-wrap { margin-left: 10px; padding-left: 10px; }
@@ -219,6 +223,7 @@ tfoot td:last-child { border-radius: 0 0 12px 0; }
   .local-test-controls { align-items: stretch; flex-direction: column; }
   .page-content { padding: 0 10px 14px; }
   .profile-rank-grid { margin: 0 -10px 12px; padding: 14px; gap: 12px; }
+  .sync-info.sync-status { max-width: 48vw; }
   .profile-card { gap: 12px; } .avatar-placeholder { width: 62px; height: 62px; font-size: 19px; }
   .profile-meta > span + span { padding: 0; border: 0; }
   .overall-box { min-width: 0; flex: 1; } .overall-box p { font-size: 11px; }

@@ -61,11 +61,7 @@
           <span>Salesman Performance Dashboard</span>
         </div>
         <div class="topbar-spacer"></div>
-        <div class="sync-info">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M7 14h2m3 0h2m-7 3h2m3 0h2"/></svg>
-          <span><small>Data Source :</small> <strong id="lastSynced">Waiting for sign-in…</strong></span>
-          <span class="sync-indicator" aria-hidden="true">✓</span>
-        </div>
+        <div class="sync-info sync-status" id="syncStatus" data-state="pending" role="status" aria-live="polite" aria-atomic="true">Last sync: Not available</div>
         <div class="notification-wrap">
           <button class="icon-button" id="notificationButton" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
