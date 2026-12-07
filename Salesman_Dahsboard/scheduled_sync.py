@@ -19,9 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import firebase_admin
-import google.auth
-from firebase_admin import firestore
-from google.auth.transport.requests import AuthorizedSession, Request
+from firebase_admin import credentials, firestore
 
 import sync_excel_to_firebase as sync
 import sync_status_publisher
@@ -36,7 +34,9 @@ LOG_DIR = PRIVATE_DIR / "logs"
 LOG_PATH = LOG_DIR / "scheduled_sync.log"
 LOCK_PATH = PRIVATE_DIR / "scheduled_sync.lock"
 EXPECTED_PROJECT_ID = "apdpl-salesman-dashboard-2cad6"
-EXPECTED_ACCOUNT = "purchase@apdpl.in"
+EXPECTED_SERVICE_ACCOUNT_EMAIL = (
+    "firebase-adminsdk-fbsvc@apdpl-salesman-dashboard-2cad6.iam.gserviceaccount.com"
+)
 EXPECTED_COLLECTIONS = {
     "salesmen": "salesmen",
     "daily_performance": "daily_performance",
@@ -124,31 +124,29 @@ def canonical_json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def verify_adc_account() -> Any:
+def load_service_account_credentials(
+    service_account_path: Path,
+) -> credentials.Certificate:
     try:
-        credentials, _ = google.auth.default(
-            scopes=["https://www.googleapis.com/auth/cloud-platform"]
-        )
-        credentials.refresh(Request())
-        account = getattr(credentials, "account", None) or getattr(
-            credentials, "service_account_email", None
-        )
-        if not account:
-            response = AuthorizedSession(credentials).post(
-                "https://oauth2.googleapis.com/tokeninfo",
-                data={"access_token": credentials.token},
-                timeout=20,
-            )
-            response.raise_for_status()
-            account = response.json().get("email")
+        service_account_credential = credentials.Certificate(str(service_account_path))
     except Exception as exc:
         raise ScheduledSyncError(
-            "ADC authentication/identity verification failed: " + type(exc).__name__
+            "Service-account credential loading failed: " + type(exc).__name__
         ) from exc
 
-    if not isinstance(account, str) or account.strip().lower() != EXPECTED_ACCOUNT:
-        raise ScheduledSyncError("ADC account does not match the configured authorized account.")
-    return credentials
+    if service_account_credential.project_id != EXPECTED_PROJECT_ID:
+        raise ScheduledSyncError(
+            "Service-account project ID does not match the expected project."
+        )
+    account = service_account_credential.service_account_email
+    if (
+        not isinstance(account, str)
+        or account.strip().lower() != EXPECTED_SERVICE_ACCOUNT_EMAIL
+    ):
+        raise ScheduledSyncError(
+            "Service-account identity does not match the expected account."
+        )
+    return service_account_credential
 
 
 def load_validated_config(config_path: Path) -> dict[str, Any]:
@@ -162,8 +160,16 @@ def load_validated_config(config_path: Path) -> dict[str, Any]:
 
     if config.get("firebase_project_id") != EXPECTED_PROJECT_ID:
         raise ScheduledSyncError("Configured Firebase project ID does not match the expected project.")
-    if config.get("credential_mode") != "adc":
-        raise ScheduledSyncError("Scheduled sync requires credential_mode='adc'.")
+    if config.get("credential_mode") != "service_account":
+        raise ScheduledSyncError(
+            "Scheduled sync requires credential_mode='service_account'."
+        )
+    try:
+        sync.validate_upload_configuration(config, config_path)
+    except Exception as exc:
+        raise ScheduledSyncError(
+            "Could not validate service-account configuration: " + type(exc).__name__
+        ) from exc
     if config.get("collections") != EXPECTED_COLLECTIONS:
         raise ScheduledSyncError("Configured Firestore collections do not match the expected names.")
     workbook = Path(config["workbook_path"]).expanduser()
@@ -271,9 +277,11 @@ def main() -> int:
         config_path = args.config.expanduser().resolve()
         logger.info("Scheduled sync started; backup_only=%s", args.backup_only)
         config = load_validated_config(config_path)
-        credentials = verify_adc_account()
+        service_account_credential = load_service_account_credentials(
+            Path(config["service_account_path"]).expanduser().resolve()
+        )
         app = firebase_admin.initialize_app(
-            credentials,
+            service_account_credential,
             {"projectId": config["firebase_project_id"]},
             name="apdpl-scheduled-" + uuid.uuid4().hex,
         )
@@ -321,6 +329,7 @@ def main() -> int:
         if result.returncode:
             logger.error("Existing sync command failed with exit code %s.", result.returncode)
             return result.returncode
+        logger.info("Scheduled sync completed successfully; verified pre-upload backup=%s", backup_path)
         try:
             sync_status_publisher.publish_latest_successful_sync(db, logger)
         except Exception as exc:
@@ -328,7 +337,6 @@ def main() -> int:
                 "Sync succeeded, but sanitized status publishing failed: %s",
                 type(exc).__name__,
             )
-        logger.info("Scheduled sync completed successfully; verified pre-upload backup=%s", backup_path)
         return 0
     except Exception as exc:
         logger.error("Scheduled sync stopped before completion: %s: %s", type(exc).__name__, exc)
