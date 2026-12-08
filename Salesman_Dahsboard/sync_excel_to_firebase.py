@@ -31,6 +31,14 @@ DEFAULT_CONFIG = SCRIPT_DIR / "config" / "sync_config.example.json"
 LOG_DIR = SCRIPT_DIR / "logs"
 IST = timezone(timedelta(hours=5, minutes=30), name="IST")
 MAX_TRANSACTION_WRITES = 500
+ANIL_SALESMAN_KEY = "22562_1489"
+ANIL_EXCEL_ROW = 18
+ANIL_EXPECTED_NAME = "Anil Kumar"
+ANIL_EXPECTED_EMAIL = "rajpadma2276946@gmail.com"
+ANIL_ALLOWED_WRITE_TARGETS = {
+    ("salesmen", ANIL_SALESMAN_KEY),
+    ("daily_performance", ANIL_SALESMAN_KEY),
+}
 
 EXCEL_HEADERS = [
     "Distributor_Code",
@@ -92,6 +100,7 @@ class FirestoreCommitLimitError(SyncError):
 class SnapshotRecord:
     excel_row: int
     fields: dict[str, Any]
+    formula_cache_missing: tuple[str, ...] = ()
 
 
 @dataclass
@@ -106,22 +115,23 @@ class Snapshot:
         return Counter(reason for _, reason, _ in self.skipped)
 
 
-def configure_logging() -> logging.Logger:
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
+def configure_logging(include_file: bool = True) -> logging.Logger:
     logger = logging.getLogger("apdpl_sync")
     logger.setLevel(logging.INFO)
     logger.handlers.clear()
     formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
-    file_handler = RotatingFileHandler(
-        LOG_DIR / "sync.log",
-        maxBytes=2 * 1024 * 1024,
-        backupCount=5,
-        encoding="utf-8",
-    )
-    file_handler.setFormatter(formatter)
+    if include_file:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        file_handler = RotatingFileHandler(
+            LOG_DIR / "sync.log",
+            maxBytes=2 * 1024 * 1024,
+            backupCount=5,
+            encoding="utf-8",
+        )
+        file_handler.setFormatter(formatter)
+        logger.addHandler(file_handler)
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(formatter)
-    logger.addHandler(file_handler)
     logger.addHandler(console_handler)
     return logger
 
@@ -235,16 +245,16 @@ def read_snapshot(workbook_path: Path, worksheet_name: str, logger: logging.Logg
                 header: value_row[index].value
                 for index, header in enumerate(EXCEL_HEADERS)
             }
+            row_formula_cache_missing = []
 
             # data_only=True cannot distinguish an intentionally blank formula result
             # from a missing workbook cache. Record this so dry-run and logs surface it.
             for index, header in enumerate(EXCEL_HEADERS):
-                if (
-                    header in NEW_UOB_FIELDS
-                    and _is_formula(formula_row[index])
-                    and value_row[index].value is None
-                ):
-                    result.formula_cache_missing[header] += 1
+                if header in NUMERIC_FIELDS and _is_formula(formula_row[index]):
+                    if value_row[index].value is None:
+                        row_formula_cache_missing.append(header)
+                        if header in NEW_UOB_FIELDS:
+                            result.formula_cache_missing[header] += 1
 
             name = fields["Salesman_Name"]
             if isinstance(name, str) and name.strip().casefold() in AGGREGATE_NAMES:
@@ -303,7 +313,13 @@ def read_snapshot(workbook_path: Path, worksheet_name: str, logger: logging.Logg
                 )
                 continue
 
-            result.records.append(SnapshotRecord(excel_row=excel_row, fields=fields))
+            result.records.append(
+                SnapshotRecord(
+                    excel_row=excel_row,
+                    fields=fields,
+                    formula_cache_missing=tuple(row_formula_cache_missing),
+                )
+            )
 
     except (OSError, PermissionError) as exc:
         raise SyncError(f"Could not read workbook (it may be locked): {exc}") from exc
@@ -437,6 +453,230 @@ def build_fire_store_payloads(
         )
         performance_documents.append({**fields, "Sync_ID": sync_id})
     return profile_documents, performance_documents
+
+
+def _validate_anil_write_target(collection_name: str, document_id: str) -> None:
+    if (collection_name, document_id) not in ANIL_ALLOWED_WRITE_TARGETS:
+        raise SyncError(
+            f"Refusing Anil-only write outside the approved targets: "
+            f"{collection_name}/{document_id}"
+        )
+
+
+def prepare_anil_payloads(
+    snapshot: Snapshot, sync_id: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    matching_records = [
+        record
+        for record in snapshot.records
+        if record.fields.get("Salesman_Key") == ANIL_SALESMAN_KEY
+    ]
+    if len(matching_records) != 1:
+        raise WorkbookValidationError(
+            f"Expected exactly one {ANIL_SALESMAN_KEY} record; found "
+            f"{len(matching_records)}."
+        )
+
+    record = matching_records[0]
+    if record.excel_row != ANIL_EXCEL_ROW:
+        raise WorkbookValidationError(
+            f"{ANIL_SALESMAN_KEY} must be on Excel row {ANIL_EXCEL_ROW}; "
+            f"found row {record.excel_row}."
+        )
+
+    fields = record.fields.copy()
+    expected_values = {
+        "Salesman_Key": ANIL_SALESMAN_KEY,
+        "Distributor_Name": "Vani Medical Agencies, Mysore",
+        "Email_ID": ANIL_EXPECTED_EMAIL,
+    }
+    mismatches = [
+        f"{name}: expected {expected!r}, got {fields.get(name)!r}"
+        for name, expected in expected_values.items()
+        if fields.get(name) != expected
+    ]
+    numeric_identity = {
+        "Distributor_Code": 22562,
+        "Salesman_Code": 1489,
+    }
+    for name, expected in numeric_identity.items():
+        value = fields.get(name)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, Real)
+            or float(value) != expected
+        ):
+            mismatches.append(f"{name}: expected {expected}, got {value!r}")
+
+    name = fields.get("Salesman_Name")
+    if not isinstance(name, str) or name.strip() != ANIL_EXPECTED_NAME:
+        mismatches.append(
+            f"Salesman_Name: expected trimmed value {ANIL_EXPECTED_NAME!r}, got {name!r}"
+        )
+    if mismatches:
+        raise WorkbookValidationError(
+            "Anil source identity validation failed: " + "; ".join(mismatches)
+        )
+
+    invalid_numeric = [
+        field_name
+        for field_name in NUMERIC_FIELDS
+        if fields.get(field_name) is not None
+        and (
+            isinstance(fields[field_name], bool)
+            or not isinstance(fields[field_name], Real)
+            or not math.isfinite(float(fields[field_name]))
+        )
+    ]
+    missing_performance = set(record.formula_cache_missing)
+    missing_performance.update(
+        field_name for field_name in NEW_UOB_FIELDS if fields.get(field_name) is None
+    )
+    if invalid_numeric:
+        raise WorkbookValidationError(
+            "Anil performance values are invalid in: "
+            + ", ".join(sorted(invalid_numeric))
+        )
+    if missing_performance:
+        raise WorkbookValidationError(
+            "Anil-only sync blocked; required formula-derived performance values "
+            "are missing cached values for: "
+            + ", ".join(sorted(missing_performance))
+            + ". Provide a source workbook with valid cached formula values, then "
+            "rerun the dry run. This operation will not recalculate or modify the "
+            "workbook."
+        )
+
+    fields["Salesman_Name"] = ANIL_EXPECTED_NAME
+    one_record_snapshot = Snapshot(
+        records=[
+            SnapshotRecord(
+                excel_row=record.excel_row,
+                fields=fields,
+                formula_cache_missing=record.formula_cache_missing,
+            )
+        ]
+    )
+    profile_documents, performance_documents = build_fire_store_payloads(
+        one_record_snapshot, sync_id
+    )
+    if len(profile_documents) != 1 or len(performance_documents) != 1:
+        raise SyncError("Anil-only payload generation returned an unexpected record count.")
+
+    profile_document = profile_documents[0]
+    performance_document = performance_documents[0]
+    _validate_anil_write_target("salesmen", profile_document["Salesman_Key"])
+    _validate_anil_write_target(
+        "daily_performance", performance_document["Salesman_Key"]
+    )
+    return profile_document, performance_document
+
+
+def print_anil_dry_run(
+    profile_document: dict[str, Any], performance_document: dict[str, Any]
+) -> None:
+    proposed = {
+        f"salesmen/{ANIL_SALESMAN_KEY}": profile_document,
+        f"daily_performance/{ANIL_SALESMAN_KEY}": {
+            **performance_document,
+            "Last_Updated": "<Firestore server timestamp on commit>",
+        },
+    }
+    print("ANIL-ONLY DRY RUN - no Firebase writes")
+    print(json.dumps(proposed, indent=2, ensure_ascii=False, default=str))
+
+
+def upload_anil_documents(
+    config: dict[str, Any],
+    config_path: Path,
+    profile_document: dict[str, Any],
+    performance_document: dict[str, Any],
+    logger: logging.Logger,
+) -> None:
+    project_id, credential_mode, credential_path = validate_upload_configuration(
+        config, config_path
+    )
+    collections = config["collections"]
+    if (
+        collections.get("salesmen") != "salesmen"
+        or collections.get("daily_performance") != "daily_performance"
+    ):
+        raise SyncError(
+            "Anil-only sync requires the approved salesmen and daily_performance collections."
+        )
+    _validate_anil_write_target("salesmen", profile_document.get("Salesman_Key"))
+    _validate_anil_write_target(
+        "daily_performance", performance_document.get("Salesman_Key")
+    )
+
+    try:
+        import firebase_admin
+        from firebase_admin import credentials, firestore
+    except ImportError as exc:
+        raise SyncError(
+            "firebase-admin is not installed. Install dependencies from requirements-sync.txt."
+        ) from exc
+
+    try:
+        if credential_mode == "adc":
+            try:
+                import google.auth
+            except ImportError as exc:
+                raise SyncError(
+                    "google-auth is not installed. Install dependencies from requirements-sync.txt."
+                ) from exc
+            firebase_credential, _ = google.auth.default(
+                scopes=["https://www.googleapis.com/auth/cloud-platform"]
+            )
+        else:
+            firebase_credential = credentials.Certificate(str(credential_path))
+
+        app = firebase_admin.initialize_app(
+            firebase_credential,
+            {"projectId": project_id},
+            name=f"apdpl-anil-sync-{uuid.uuid4().hex}",
+        )
+        db = firestore.client(app=app)
+    except Exception as exc:
+        raise SyncError(
+            f"Firebase initialization failed: {type(exc).__name__}: {exc}"
+        ) from exc
+
+    profile_ref = db.collection("salesmen").document(ANIL_SALESMAN_KEY)
+    performance_ref = db.collection("daily_performance").document(ANIL_SALESMAN_KEY)
+    _validate_anil_write_target("salesmen", profile_ref.id)
+    _validate_anil_write_target("daily_performance", performance_ref.id)
+    server_timestamp = firestore.SERVER_TIMESTAMP
+    transaction = db.transaction(max_attempts=5)
+
+    @firestore.transactional
+    def commit_anil_only(txn: Any) -> None:
+        existing_profile = profile_ref.get(transaction=txn)
+        profile = profile_document.copy()
+        if not existing_profile.exists:
+            profile["Role"] = "Salesman"
+            profile["Account_Status"] = "Unmapped"
+
+        _validate_anil_write_target("salesmen", profile_ref.id)
+        txn.set(profile_ref, profile, merge=True)
+        _validate_anil_write_target("daily_performance", performance_ref.id)
+        txn.set(
+            performance_ref,
+            {**performance_document, "Last_Updated": server_timestamp},
+        )
+
+    try:
+        commit_anil_only(transaction)
+    except Exception as exc:
+        message = f"Anil-only Firestore commit failed: {type(exc).__name__}: {exc}"
+        logger.exception(message)
+        raise SyncError(message) from exc
+
+    logger.info(
+        "Anil-only Firestore transaction committed: %s and %s",
+        profile_ref.path,
+        performance_ref.path,
+    )
 
 
 def _history_document(
@@ -615,25 +855,67 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Read and validate the workbook without connecting to or writing to Firebase.",
     )
+    parser.add_argument(
+        "--anil-only",
+        action="store_true",
+        help="Prepare or synchronize only Anil Kumar's approved profile and performance documents.",
+    )
+    parser.add_argument(
+        "--apply-anil-only",
+        action="store_true",
+        help="Apply the Anil-only sync; requires --anil-only and must not be combined with --dry-run.",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Iterable[str] | None = None) -> int:
-    logger = configure_logging()
+    args = parse_args(argv)
+    logger = configure_logging(include_file=not args.anil_only)
     started = datetime.now(IST)
     sync_id = uuid.uuid4().hex
-    args = parse_args(argv)
     config_path = args.config.expanduser().resolve()
     logger.info("Synchronization started: sync_id=%s dry_run=%s", sync_id, args.dry_run)
     logger.info("Configuration file: %s", config_path)
 
     snapshot: Snapshot | None = None
     try:
+        if args.apply_anil_only and not args.anil_only:
+            raise SyncError("--apply-anil-only requires --anil-only.")
+        if args.anil_only and args.dry_run == args.apply_anil_only:
+            raise SyncError(
+                "Choose exactly one of --dry-run or --apply-anil-only with --anil-only."
+            )
+
         config = load_config(config_path)
         workbook_path = Path(config["workbook_path"]).expanduser()
         worksheet_name = str(config["worksheet_name"])
         logger.info("Workbook path: %s", workbook_path)
         snapshot = read_snapshot(workbook_path, worksheet_name, logger)
+
+        if args.anil_only:
+            profile_document, performance_document = prepare_anil_payloads(
+                snapshot, sync_id
+            )
+            if args.dry_run:
+                print_anil_dry_run(profile_document, performance_document)
+                logger.info("Anil-only dry run completed; Firebase was not initialized.")
+                return 0
+
+            if config_path == DEFAULT_CONFIG.resolve():
+                raise SyncError(
+                    "The example configuration cannot be used for uploads. Create a private "
+                    "configuration outside the project and pass it with --config."
+                )
+            upload_anil_documents(
+                config,
+                config_path,
+                profile_document,
+                performance_document,
+                logger,
+            )
+            print("Anil-only upload completed: 2 approved documents.")
+            return 0
+
         print_report(snapshot, sync_id, workbook_path, worksheet_name, logger, args.dry_run)
 
         if args.dry_run:
