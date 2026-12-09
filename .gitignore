@@ -1,0 +1,26 @@
+# Python bytecode and test/tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local logs and generated operational reports
+*.log
+Reports/
+
+# Local sync configuration and private snapshots
+Salesman_Dahsboard/config/sync_config.json
+Salesman_Dahsboard/config/admin_config.local.json
+Salesman_Dahsboard/admin_config.json
+Salesman_Dahsboard/data/private/
+Salesman_Dahsboard/logs/
+
+# Credentials and local environment settings
+.env
+.env.*
+!.env.example
+*service-account*.json
+*credentials*.json
+*.pem
+*.key

@@ -24,6 +24,7 @@ STATUS_RELATIVE_PATHS = tuple(
     path.relative_to(REPOSITORY_DIR).as_posix() for path in STATUS_PATHS
 )
 PUBLISH_BRANCH = "main"
+PUBLISH_WORKSPACE = Path(r"E:\APDPL_Private\Sync_Status_Publisher")
 COMMIT_MESSAGE = (
     "Update last successful sync status\n\n"
     "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
@@ -142,12 +143,14 @@ def write_status_files(
                 temporary_path.unlink()
 
 
-def _run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
+def _run_git(
+    args: list[str], cwd: Path = REPOSITORY_DIR
+) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
     environment["GIT_TERMINAL_PROMPT"] = "0"
     environment["GCM_INTERACTIVE"] = "never"
     result = subprocess.run(
-        ["git", "-C", str(REPOSITORY_DIR), *args],
+        ["git", "-C", str(cwd), *args],
         capture_output=True,
         check=False,
         encoding="utf-8",
@@ -162,55 +165,6 @@ def _run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
     return result
 
 
-def _validate_publish_branch() -> str:
-    branch = _run_git(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
-    if branch != PUBLISH_BRANCH:
-        raise SyncStatusPublishError(
-            f"Status publishing requires the {PUBLISH_BRANCH} branch."
-        )
-
-    remote_head = _remote_branch_head()
-    local_head = _run_git(["rev-parse", "HEAD"]).stdout.strip()
-
-    ancestry = subprocess.run(
-        [
-            "git", "-C", str(REPOSITORY_DIR), "merge-base", "--is-ancestor",
-            remote_head, local_head,
-        ],
-        capture_output=True,
-        check=False,
-        env={
-            **os.environ,
-            "GIT_TERMINAL_PROMPT": "0",
-            "GCM_INTERACTIVE": "never",
-        },
-        text=True,
-    )
-    if ancestry.returncode:
-        raise SyncStatusPublishError(
-            "The local deployment branch is behind or diverged from origin."
-        )
-
-    unpublished_paths = set(
-        _run_git(["diff", "--name-only", f"{remote_head}..{local_head}"])
-        .stdout.splitlines()
-    )
-    allowed_paths = set(STATUS_RELATIVE_PATHS)
-    if unpublished_paths - allowed_paths:
-        raise SyncStatusPublishError(
-            "Unpublished commits include non-status project files; refusing to push."
-        )
-
-    staged_paths = set(
-        _run_git(["diff", "--cached", "--name-only"]).stdout.splitlines()
-    )
-    if staged_paths - allowed_paths:
-        raise SyncStatusPublishError(
-            "Unrelated staged changes exist; refusing to publish sync status."
-        )
-    return remote_head
-
-
 def _remote_branch_head() -> str:
     lines = _run_git(
         ["ls-remote", "origin", f"refs/heads/{PUBLISH_BRANCH}"]
@@ -221,12 +175,71 @@ def _remote_branch_head() -> str:
     return fields[0]
 
 
+def _ensure_publish_workspace() -> str:
+    """Return the fetched origin head in the dedicated status-only worktree."""
+    if not (PUBLISH_WORKSPACE / ".git").exists():
+        PUBLISH_WORKSPACE.parent.mkdir(parents=True, exist_ok=True)
+        _run_git([
+            "worktree", "add", "--detach", str(PUBLISH_WORKSPACE),
+            f"origin/{PUBLISH_BRANCH}",
+        ])
+
+    _run_git(["fetch", "origin", PUBLISH_BRANCH], cwd=PUBLISH_WORKSPACE)
+    dirty = set(
+        _run_git(
+            ["status", "--porcelain", "--untracked-files=all"],
+            cwd=PUBLISH_WORKSPACE,
+        ).stdout.splitlines()
+    )
+    if dirty:
+        raise SyncStatusPublishError(
+            "The isolated publishing workspace contains pending changes; refusing to overwrite them."
+        )
+
+    # Detaching at the freshly fetched deployment head keeps retries independent
+    # of any commits or index state in the user's main working tree.
+    _run_git(
+        ["checkout", "--detach", f"origin/{PUBLISH_BRANCH}"],
+        cwd=PUBLISH_WORKSPACE,
+    )
+    return _remote_branch_head()
+
+
+def _status_timestamp(payload: str) -> dt.datetime:
+    try:
+        status = json.loads(payload)
+        timestamp = dt.datetime.fromisoformat(status["completed_at"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise SyncStatusPublishError("A sync status file has an invalid timestamp.") from exc
+    if not _is_aware_datetime(timestamp):
+        raise SyncStatusPublishError("A sync status timestamp has no timezone.")
+    return timestamp
+
+
 def commit_and_push_status_files() -> bool:
-    remote_head = _validate_publish_branch()
-    _run_git(["add", "--", *STATUS_RELATIVE_PATHS])
+    remote_head = _ensure_publish_workspace()
+
+    source_status = STATUS_PATHS[0].read_text(encoding="utf-8")
+    source_timestamp = _status_timestamp(source_status)
+    published = _run_git(
+        ["show", f"origin/{PUBLISH_BRANCH}:{STATUS_RELATIVE_PATHS[0]}"],
+        cwd=PUBLISH_WORKSPACE,
+    ).stdout
+    if _status_timestamp(published) > source_timestamp:
+        raise SyncStatusPublishError(
+            "The remote dashboard already contains a newer successful sync timestamp."
+        )
+
+    for source, relative in zip(STATUS_PATHS, STATUS_RELATIVE_PATHS):
+        (PUBLISH_WORKSPACE / Path(relative)).write_text(
+            source.read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
+        )
+    _run_git(["add", "--", *STATUS_RELATIVE_PATHS], cwd=PUBLISH_WORKSPACE)
 
     staged_paths = set(
-        _run_git(["diff", "--cached", "--name-only"]).stdout.splitlines()
+        _run_git(
+            ["diff", "--cached", "--name-only"], cwd=PUBLISH_WORKSPACE
+        ).stdout.splitlines()
     )
     if staged_paths - set(STATUS_RELATIVE_PATHS):
         raise SyncStatusPublishError(
@@ -239,12 +252,25 @@ def commit_and_push_status_files() -> bool:
                 "-c", "user.email=apdpl-sync@users.noreply.github.com",
                 "commit", "--only", "-m", COMMIT_MESSAGE,
                 "--", *STATUS_RELATIVE_PATHS,
-            ]
+            ], cwd=PUBLISH_WORKSPACE
         )
 
-    local_head = _run_git(["rev-parse", "HEAD"]).stdout.strip()
+    local_head = _run_git(["rev-parse", "HEAD"], cwd=PUBLISH_WORKSPACE).stdout.strip()
     if local_head != remote_head:
-        _run_git(["push", "origin", f"HEAD:refs/heads/{PUBLISH_BRANCH}"])
+        committed_paths = set(
+            _run_git(
+                ["diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD"],
+                cwd=PUBLISH_WORKSPACE,
+            ).stdout.splitlines()
+        )
+        if committed_paths - set(STATUS_RELATIVE_PATHS):
+            raise SyncStatusPublishError(
+                "The isolated publishing commit contains a non-status path."
+            )
+        _run_git(
+            ["push", "origin", f"HEAD:refs/heads/{PUBLISH_BRANCH}"],
+            cwd=PUBLISH_WORKSPACE,
+        )
         published_head = _remote_branch_head()
         if published_head != local_head:
             raise SyncStatusPublishError(

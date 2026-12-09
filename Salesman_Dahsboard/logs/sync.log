@@ -149,3 +149,15 @@
 2026-12-07 03:00:27,469 INFO Snapshot summary: rows=28 valid=25 skipped=3 blank_emails=7 status=READY FOR FIRESTORE UPLOAD
 2026-12-07 03:00:29,630 INFO Firestore transaction committed atomically: uploaded=25
 2026-12-07 03:00:29,632 INFO Synchronization ended: sync_id=ee306cd229c34aefbeb185b6c6884e84 duration_seconds=14.01
+2026-12-08 03:00:15,794 INFO Synchronization started: sync_id=84ca1ea032f24fe59d4cbcad2a11e012 dry_run=False
+2026-12-08 03:00:15,794 INFO Configuration file: E:\APDPL_Private\sync_config.json
+2026-12-08 03:00:15,794 INFO Workbook path: E:\Salesman_Dashboard\02_Reports\Unit Daily Report.xlsm
+2026-12-08 03:00:27,633 INFO Skipped Excel row 27: aggregate row 'Aushad Other'
+2026-12-08 03:00:27,633 INFO Skipped Excel row 28: aggregate row 'Shivhari Other'
+2026-12-08 03:00:27,633 INFO Skipped Excel row 29: aggregate row 'Vani Other'
+2026-12-08 03:00:27,634 WARNING 17 formula cell(s) in New_UOB_Pharma have no cached value; they will be represented as null
+2026-12-08 03:00:27,634 WARNING 25 formula cell(s) in New_UOB_Pl have no cached value; they will be represented as null
+2026-12-08 03:00:27,635 WARNING 28 formula cell(s) in New_UOB_Zenvito have no cached value; they will be represented as null
+2026-12-08 03:00:27,635 INFO Snapshot summary: rows=28 valid=25 skipped=3 blank_emails=7 status=READY FOR FIRESTORE UPLOAD
+2026-12-08 03:00:29,596 INFO Firestore transaction committed atomically: uploaded=25
+2026-12-08 03:00:29,597 INFO Synchronization ended: sync_id=84ca1ea032f24fe59d4cbcad2a11e012 duration_seconds=13.80

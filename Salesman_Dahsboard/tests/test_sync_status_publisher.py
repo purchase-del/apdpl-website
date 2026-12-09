@@ -9,11 +9,25 @@ from sync_status_publisher import (
     SyncStatusPublishError,
     build_public_status,
     select_latest_successful_record,
+    _status_timestamp,
     write_status_files,
 )
 
 
 class SyncStatusPublisherTests(unittest.TestCase):
+    def test_parses_timezone_aware_status_timestamp(self) -> None:
+        self.assertEqual(
+            _status_timestamp(
+                '{"completed_at":"2026-12-08T03:00:30+05:30",'
+                '"status":"Successful","timezone":"Asia/Kolkata"}'
+            ),
+            dt.datetime(2026, 12, 8, 3, 0, 30, tzinfo=IST),
+        )
+
+    def test_rejects_status_timestamp_without_timezone(self) -> None:
+        with self.assertRaises(SyncStatusPublishError):
+            _status_timestamp('{"completed_at":"2026-12-08T03:00:30"}')
+
     def test_selects_latest_success_after_a_newer_failure(self) -> None:
         latest_success = {
             "Sync_Status": "Success",

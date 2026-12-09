@@ -18,7 +18,8 @@ signInButton.addEventListener('click', async () => {
   try {
     await signInWithPopup(auth, googleProvider);
   } catch (error) {
-    statusElement.textContent = error?.message || 'Google Sign-In could not be completed.';
+    console.error('Google sign-in failed:', error?.code || 'unknown');
+    statusElement.textContent = 'Google Sign-In could not be completed. Check your connection and try again.';
   } finally {
     signInButton.disabled = false;
   }
@@ -29,7 +30,8 @@ signOutButton.addEventListener('click', async () => {
   try {
     await signOut(auth);
   } catch (error) {
-    statusElement.textContent = error?.message || 'Sign-out could not be completed.';
+    console.error('Sign-out failed:', error?.code || 'unknown');
+    statusElement.textContent = 'Sign-out could not be completed. Try again.';
   }
 });
 
@@ -56,6 +58,7 @@ onAuthStateChanged(auth, async (user) => {
     window.location.replace(dashboardPathForRole(access.role));
   } catch (error) {
     if (version !== authStateVersion || auth.currentUser !== user) return;
-    statusElement.textContent = error?.message || 'Access denied. No unique active dashboard role is assigned.';
+    console.error('Dashboard role lookup failed:', error?.code || 'unknown');
+    statusElement.textContent = 'Access could not be verified. Contact an administrator if you believe this is an error.';
   }
 });

@@ -1,6 +1,7 @@
 import { auth, onAuthStateChanged, signInWithPopup, signOut, googleProvider } from './firebase.js';
 import { loadAdminPerformance, verifyAdminAccess, resolveDashboardRole, dashboardPathForRole, DashboardAccessError } from './performance-data.js';
 import { startSyncStatus } from './sync-status.mjs';
+import { escapeHtml } from './html-escape.mjs';
 
 /* APDPL Admin Performance Dashboard
    Layers: CONFIG → DataSource → Calc → Query → Render → Events. */
@@ -153,7 +154,7 @@ startSyncStatus(document.getElementById('syncStatus'));
 
   /* ---------- RENDER ---------- */
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = escapeHtml;
   const money = (n) => n === null || n === undefined ? '—' : '₹' + Math.round(n).toLocaleString('en-IN');
   const count = (n) => n === null || n === undefined ? '—' : Math.round(n).toLocaleString('en-IN');
   const pctText = (p) => p === null || p === undefined ? '—' : p.toFixed(2) + '%';
@@ -392,7 +393,8 @@ startSyncStatus(document.getElementById('syncStatus'));
   }
 
   function showGateError(error) {
-    showGate(error?.message || 'Could not complete the requested action.', 'network-error');
+    console.error('Admin dashboard action failed:', error?.code || 'unknown');
+    showGate('Could not complete the requested action. Check your connection and try again.', 'network-error');
   }
 
   async function loadDashboardData(mode = dataMode, expectedUser = auth.currentUser) {
@@ -431,7 +433,7 @@ startSyncStatus(document.getElementById('syncStatus'));
       render();
     } catch (error) {
       if (mode === 'firestore' && auth.currentUser !== expectedUser) return;
-      console.error(error);
+      console.error('Admin dashboard data load failed:', error?.code || 'unknown');
       if (error instanceof DashboardAccessError || String(error?.code || '').includes('permission-denied')) {
         if (mode === 'firestore' && expectedUser && auth.currentUser === expectedUser) {
           try {
@@ -459,7 +461,7 @@ startSyncStatus(document.getElementById('syncStatus'));
             }
           }
         }
-        showGate(`Could not load authorized Firestore data. ${error.message || 'Check your connection.'} Local JSON preview is clearly labeled and available only on localhost after Admin authorization.`, 'network-error');
+        showGate('Could not load authorized Firestore data. Check your connection and try again. Local JSON preview is available only on localhost after Admin authorization.', 'network-error');
       }
     }
   }

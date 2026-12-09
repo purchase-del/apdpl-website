@@ -22,11 +22,17 @@ Edit `site/index.html` and keep it synchronized with `docs/index.html`. Keep eac
 
 GitHub Pages is configured in repository settings to publish `main` from `/docs`; there is currently no checked-in Pages workflow or build step. A push to `main` triggers the configured Pages deployment. Do not change the Pages source, custom domain, or DNS as part of routine site edits.
 
-## Contact form and admin prototype
+## Contact form and authentication
 
 The homepage contains the current Google Apps Script enquiry integration. Preserve its URL-encoded POST behavior and existing validation when editing the form. Do not submit a real enquiry as a deployment check.
 
-The hidden admin login and dashboard under `assets/admin/` are local-facing UI prototypes only. Client-side checks are not secure authentication and must not protect real data. A future Admin Studio should use a separately designed, server-backed authentication and authorization system, with content persistence and a reviewed publish/preview workflow. Do not put credentials, tokens, or secrets in this repository.
+The former hidden admin login prototype is disabled and is not an authentication feature. The Salesman Dashboard uses Firebase Google sign-in and backend Firestore rules. A future website Admin Studio must use separately reviewed server-backed authentication and authorization, content persistence, and a controlled publish workflow. Do not put credentials, tokens, or secrets in this repository.
+
+## Local operational data
+
+`Salesman_Dahsboard/data/sample-performance.json` is a synthetic fixture only. The local sync service reads and writes `Salesman_Dahsboard/data/private/sample-performance.json`, which is ignored by Git. Preserve that local-only file and keep credentials and operational workbooks outside the repository. `.gitignore` does not untrack files already committed; review GitHub visibility and history separately before publishing changes.
+
+`Salesman_Dahsboard/admin_config.json` is a legacy, unused template. The local configuration copy is `Salesman_Dahsboard/config/admin_config.local.json` and is ignored by Git. The current Cloud Function provisioning allowlist is maintained separately in its source and must be reviewed before any deployment.
 
 ## Archive policy
 

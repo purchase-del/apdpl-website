@@ -1,74 +1,63 @@
 # APDPL Website Project Structure
 
-## Deployment and source model
+## Deployment model
 
-GitHub Pages publishes the `main` branch's `docs/` directory at <https://www.apdpl.in>. The repository setting is the deployment configuration; there is no checked-in GitHub Actions workflow or build pipeline. `site/` is the development copy. The two directories contain matching homepages and their own matching assets because Pages only publishes `docs/`, while development serves `site/` as its own root.
+- `docs/` is the GitHub Pages publish root on `main`; it contains the public homepage and deployed static assets.
+- `site/` is the development mirror of the homepage and its assets.
+- `Salesman_Dahsboard/` contains Firebase dashboard source, local sync services, tests, and setup documentation.
+- `Reports/` contains local operational reports. Existing tracked files remain tracked until separately reviewed; `.gitignore` does not untrack them.
 
-## Final tree
+## Main paths
 
 ```text
 apdpl-website/
-├── docs/                                  # GitHub Pages publish root
-│   ├── CNAME                              # Active custom domain: www.apdpl.in
-│   ├── CNAME.local-backup                 # Preserved backup; not the active config
-│   ├── index.html                         # Deployed homepage
-│   └── assets/
-│       ├── aushad-logo.png                # Logo referenced by deployed homepage
-│       └── admin/
-│           ├── admin-prototype.css        # Dynamically loaded by prototype JS
-│           └── admin-prototype.js         # Hidden client-side admin UI prototype
-├── site/                                  # Development source root
-│   ├── index.html                         # Source homepage; matches docs/index.html
-│   └── assets/
-│       ├── aushad-logo.png                # Logo referenced by source homepage
-│       └── admin/
-│           ├── admin-prototype.css        # Source-local copy required by prototype
-│           └── admin-prototype.js         # Source-local copy required by homepage
+├── .gitignore
 ├── README.md
-└── PROJECT-STRUCTURE.md
+├── PROJECT-STRUCTURE.md
+├── SECURITY.md
+├── docs/
+│   ├── CNAME
+│   ├── index.html
+│   └── assets/                 # Published dashboard and website assets
+├── site/
+│   ├── index.html
+│   └── assets/                 # Development mirror assets
+├── Salesman_Dahsboard/
+│   ├── firestore.rules
+│   ├── firebase.json
+│   ├── functions/              # Trusted admin provisioning function
+│   ├── js/                     # Dashboard source modules
+│   ├── tests/                  # Local unit tests
+│   ├── data/
+│   │   ├── sample-performance.json   # Synthetic fixture
+│   │   └── private/                  # Ignored local operational snapshot
+│   ├── local_sync_service.py
+│   ├── scheduled_sync.py
+│   └── sync_excel_to_firebase.py
+└── Reports/                    # Local business reports; keep out of public artifacts
 ```
 
-## File inventory and classification
+## Source and deployment copies
 
-The final tree has 12 files. Git status reflects the uncommitted cleanup: `tracked` files are unchanged, `modified` is an edited tracked file, `untracked` is a new path, and `deleted` refers to the tracked logo's former path. Git may recognize the logo move as a rename after staging; no files are staged by this task.
+Dashboard JavaScript under `Salesman_Dahsboard/js/` is copied into both `site/assets/` and `docs/assets/`. The deployed HTML adjusts relative paths for its location under `docs/assets/`. Keep these copies synchronized and compare local references before deployment. GitHub Pages does not publish the repository root or `Salesman_Dahsboard/` directly.
 
-| Final relative path | Name / extension | Git status | References and deployment role | Classification; duplicate / obsolete status |
-|---|---|---|---|---|
-| `README.md` | `README.md` / `.md` | Modified | Project overview; not a runtime dependency | Active documentation; not duplicate or obsolete |
-| `PROJECT-STRUCTURE.md` | `PROJECT-STRUCTURE.md` / `.md` | Untracked | Documents current files and architecture; not a runtime dependency | Active documentation; not duplicate or obsolete |
-| `docs/index.html` | `index.html` / `.html` | Tracked | Pages homepage; references deployment-local logo and admin script | Required deployment file; intentionally mirrors source |
-| `docs/assets/aushad-logo.png` | `aushad-logo.png` / `.png` | Tracked | Header and loader images from `docs/index.html` | Required deployment asset; byte-identical source copy is necessary |
-| `docs/assets/admin/admin-prototype.js` | `admin-prototype.js` / `.js` | Tracked | Loaded by deployed HTML; derives the sibling stylesheet path | Required deployment asset; byte-identical source copy is necessary |
-| `docs/assets/admin/admin-prototype.css` | `admin-prototype.css` / `.css` | Tracked | Dynamically loaded by the deployed admin prototype | Required deployment asset; byte-identical source copy is necessary |
-| `docs/CNAME` | `CNAME` / no extension | Tracked | GitHub Pages custom-domain configuration | Required deployment configuration; retained unchanged |
-| `docs/CNAME.local-backup` | `CNAME.local-backup` / `.local-backup` | Tracked | No page reference; Pages may serve it as a static file | Explicitly preserved duplicate backup; not archived or obsolete under the preservation rule |
-| `site/index.html` | `index.html` / `.html` | Tracked | Development homepage; references source-local logo and admin script | Active source; intentionally mirrors deployment |
-| `site/assets/aushad-logo.png` | `aushad-logo.png` / `.png` | Untracked at destination; moved from tracked `assets/aushad-logo.png` | Header and loader images from `site/index.html` | Required source asset; relocated unchanged, not obsolete |
-| `site/assets/admin/admin-prototype.js` | `admin-prototype.js` / `.js` | Tracked | Loaded by source HTML; derives the sibling stylesheet path | Required source asset; byte-identical deployment copy is necessary |
-| `site/assets/admin/admin-prototype.css` | `admin-prototype.css` / `.css` | Tracked | Dynamically loaded by the source admin prototype | Required source asset; byte-identical deployment copy is necessary |
+The former browser-only administrator password prototype is disabled. Its JavaScript asset remains as a harmless stub for compatibility; the homepage no longer loads it. The genuine Salesman Dashboard login remains Firebase Google sign-in with Firestore authorization rules.
 
-Before cleanup, there were 11 project files and no untracked files. After adding this structure document and relocating the source logo, there are 12 files. No confirmed-unused files remain to archive, so no `dump/` directory was created. No other HTML pages, standalone stylesheets, fonts, media, data files, Python scripts, package/build manifests, temporary files, or GitHub workflow files were present outside `.git/`.
+## Operational data and configuration
 
-## Why the matching copies remain
+The tracked `Salesman_Dahsboard/data/sample-performance.json` contains synthetic example values only. The local sync service reads and updates `Salesman_Dahsboard/data/private/sample-performance.json`, which is ignored by Git. The local configuration copy `Salesman_Dahsboard/config/admin_config.local.json` is also ignored. Keep service-account credentials, workbooks, reports, logs, and business exports outside tracked/public artifacts.
 
-- `site/index.html` and `docs/index.html` are intentionally byte-identical source and publish copies.
-- Each page's relative logo and admin-script paths resolve inside its own root. GitHub Pages does not publish repository-root assets, so a single root-level asset copy would break deployment.
-- The admin script derives the CSS URL from its own script URL. Keeping the JavaScript and stylesheet in each root preserves that behavior for both source and published pages.
-- The source/deployment logo, JavaScript, and CSS copies have matching contents. They are operational copies, not safe-to-remove redundant files.
+Ignore rules do not remove files already in Git history or index. Review existing tracked reports and local logs separately; no history rewrite or production deployment is part of this implementation.
 
-The root-level logo was confirmed byte-identical to the deployed logo. Inspection showed that the development homepage references `assets/aushad-logo.png` relative to `site/`; the logo had to be restored to `site/assets/aushad-logo.png` for that source reference to resolve. It was relocated, not archived or deleted.
+## Firebase and synchronization
 
-## Asset and link checks
+- `firestore.rules` is reviewed source only; it is not automatically published by the current `firebase.json`.
+- `functions/` contains the admin provisioning endpoint and its unit tests. Cloud Function deployment requires a separate approval.
+- `sync_excel_to_firebase.py` contains the Excel schema validation and Firestore uploader.
+- `local_sync_service.py` serves dashboard assets and the private local JSON over IPv4 loopback and performs the local workbook export.
+- `scheduled_sync.py` performs a verified pre-upload backup before starting the uploader.
+- `sync_status_publisher.py` publishes a sanitized status payload; its Git commit/push behavior is operational and must not be invoked as part of local validation.
 
-- Both homepage copies use only the local logo and admin JavaScript as file-valued HTML references; the prototype derives its sibling CSS path.
-- Navigation links target IDs in the same page. Contact links use `tel:` and `mailto:` URLs. There are no separate font files or external CSS dependencies.
-- The contact form's Apps Script endpoint and URL-encoded POST implementation remain in the homepage and were not changed during cleanup.
-- The active `docs/CNAME` and preserved backup both contain `www.apdpl.in`; the backup is byte-preserved at its explicitly required path.
+## Validation
 
-## Admin Studio direction
-
-The existing code is only a browser-side prototype, not a CMS or secure authentication system. Keep it separate conceptually from a future Admin Studio. When that work is approved, document and build a real application with server-side identity/authorization, persisted content, validation, auditability, and a controlled preview/publish process. Create a root `admin/` application and any `data/`, `scripts/`, or `config/` folders only when they contain implemented, documented components. Never reuse the client-side prototype as a security boundary or store credentials in the repository.
-
-## Archive policy and known limitation
-
-When confirmed-unused files are identified in future, place them in `dump/` under a descriptive category while retaining their former relative path. Do not permanently delete archived files or move active/uncertain files based on names alone. `docs/CNAME.local-backup` is intentionally left in `docs/`; because Pages publishes that directory, it may also be served as a static file. Its contents are only the same public domain value as `docs/CNAME`, and it remains in place per the preservation instruction.
+Use isolated test fixtures and Firebase emulators where available. Never point tests or restore drills at production. Before any separately approved publish, verify dashboard source/deployed copies, local asset paths, Firebase rules, and that no private data is staged or included in `docs/`.

@@ -2,21 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dashboardPathForRole, resolveDashboardRoleFromRecords } from '../js/dashboard-role.mjs';
 
-test('Nandini active Salesman mapping resolves to Salesman dashboard', () => {
+test('an active Salesman mapping resolves to Salesman dashboard', () => {
   const access = resolveDashboardRoleFromRecords({
-    uid: 'Zhzzqm4MKqc8ZlxTyxZMqq096h12',
-    email: 'salepromtion@gmail.com',
+    uid: 'sample-salesman-uid',
+    email: 'sample@example.invalid',
     adminRecord: null,
     salesmanMapping: {
       Role: 'Salesman',
       Account_Status: 'Active',
-      Salesman_Key: '22609_2468'
+      Salesman_Key: 'SAMPLE-0001'
     }
   });
   assert.deepEqual(access, {
     role: 'Salesman',
-    uid: 'Zhzzqm4MKqc8ZlxTyxZMqq096h12',
-    salesmanKey: '22609_2468'
+    uid: 'sample-salesman-uid',
+    salesmanKey: 'SAMPLE-0001'
   });
   assert.equal(dashboardPathForRole(access.role), './salesman-dashboard.html');
 });
@@ -24,8 +24,8 @@ test('Nandini active Salesman mapping resolves to Salesman dashboard', () => {
 test('active Admin record resolves only to Admin dashboard', () => {
   const access = resolveDashboardRoleFromRecords({
     uid: 'admin-uid',
-    email: 'aushad9@gmail.com',
-    adminRecord: { Role: 'Admin', Status: 'Active', Email_ID: 'aushad9@gmail.com' },
+    email: 'admin@example.invalid',
+    adminRecord: { Role: 'Admin', Status: 'Active', Email_ID: 'admin@example.invalid' },
     salesmanMapping: null
   });
   assert.equal(access.role, 'Admin');

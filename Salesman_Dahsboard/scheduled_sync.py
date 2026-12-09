@@ -250,7 +250,7 @@ def create_verified_backup(db, collections: dict[str, str], logger: logging.Logg
         raise ScheduledSyncError("Firestore backup verification failed; upload was blocked.")
 
     summary = ", ".join(f"{name}={len(records)}" for name, records in source.items())
-    logger.info("Verified Firestore backup: path=%s counts=%s sha256=%s", target, summary, payload_hash)
+    logger.info("Verified Firestore backup created: file=%s counts=%s sha256=%s", filename, summary, payload_hash)
     return target
 
 
@@ -310,7 +310,7 @@ def main() -> int:
             return 0
 
         command = [sys.executable, str(SYNC_SCRIPT), "--config", str(config_path)]
-        logger.info("Starting existing sync command: %s", subprocess.list2cmdline(command))
+        logger.info("Starting the existing Firestore sync command.")
         result = subprocess.run(
             command,
             cwd=str(PROJECT_DIR),
@@ -320,12 +320,15 @@ def main() -> int:
             errors="replace",
             check=False,
         )
-        if result.stdout:
-            for line in result.stdout.rstrip().splitlines():
-                logger.info("sync stdout: %s", line)
-        if result.stderr:
-            for line in result.stderr.rstrip().splitlines():
-                logger.warning("sync stderr: %s", line)
+        stdout_lines = len(result.stdout.splitlines()) if result.stdout else 0
+        stderr_lines = len(result.stderr.splitlines()) if result.stderr else 0
+        if stdout_lines or stderr_lines:
+            logger.info(
+                "Sync command returned output (stdout_lines=%s, stderr_lines=%s); "
+                "record contents were omitted from scheduled logs.",
+                stdout_lines,
+                stderr_lines,
+            )
         if result.returncode:
             logger.error("Existing sync command failed with exit code %s.", result.returncode)
             return result.returncode
@@ -335,11 +338,11 @@ def main() -> int:
         except Exception as exc:
             logger.error(
                 "Sync succeeded, but sanitized status publishing failed: %s",
-                type(exc).__name__,
+                str(exc),
             )
         return 0
     except Exception as exc:
-        logger.error("Scheduled sync stopped before completion: %s: %s", type(exc).__name__, exc)
+        logger.error("Scheduled sync stopped before completion (%s).", type(exc).__name__)
         return 1
     finally:
         release_lock(lock)

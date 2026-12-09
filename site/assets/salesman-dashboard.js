@@ -269,11 +269,11 @@ startSyncStatus(document.getElementById('syncStatus'));
       render();
     } catch (error) {
       if (mode === 'firestore' && auth.currentUser !== expectedUser) return;
-      console.error('Salesman dashboard data load failed:', error);
+      console.error('Salesman dashboard data load failed:', error && error.code || 'unknown');
       if (error instanceof DashboardAccessError || String(error && error.code || '').includes('permission-denied')) {
         localPreviewEligible = false;
         localProfile = null;
-        showGate(error.message || 'This account is not authorized for the Salesman Dashboard.', 'denied');
+        showGate('This account is not authorized for the Salesman Dashboard.', 'denied');
       } else {
         localPreviewEligible = false;
         localProfile = null;
@@ -288,7 +288,7 @@ startSyncStatus(document.getElementById('syncStatus'));
             }
           }
         }
-        showGate('Could not load your authorized Firestore record. ' + (error.message || 'Check your connection.') + (localPreviewEligible ? ' An active profile was confirmed; a clearly labeled localhost JSON preview is available.' : ''));
+        showGate('Could not load your authorized Firestore record. Check your connection and try again.' + (localPreviewEligible ? ' An active profile was confirmed; a clearly labeled localhost JSON preview is available.' : ''));
       }
     }
   }

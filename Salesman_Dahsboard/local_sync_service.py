@@ -27,7 +27,7 @@ SERVICE_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SERVICE_DIR.parent
 WORKBOOK_PATH = Path(r"E:\Salesman_Dashboard\02_Reports\Unit Daily Report.xlsm")
 WORKSHEET_NAME = "Salesman Snapshot"
-JSON_PATH = SERVICE_DIR / "data" / "sample-performance.json"
+JSON_PATH = SERVICE_DIR / "data" / "private" / "sample-performance.json"
 STATUS_PATH = SERVICE_DIR / "logs" / "manual-sync-status.json"
 PORT = 8766
 IST = timezone(timedelta(hours=5, minutes=30), name="IST")
@@ -48,6 +48,7 @@ STATIC_FILES = {
     "/Salesman_Dahsboard/js/dashboard-entry.js": SERVICE_DIR / "js" / "dashboard-entry.js",
     "/Salesman_Dahsboard/js/firebase.js": SERVICE_DIR / "js" / "firebase.js",
     "/Salesman_Dahsboard/js/performance-data.js": SERVICE_DIR / "js" / "performance-data.js",
+    "/Salesman_Dahsboard/js/html-escape.mjs": SERVICE_DIR / "js" / "html-escape.mjs",
     "/Salesman_Dahsboard/data/sample-performance.json": JSON_PATH,
     "/site/assets/aushad-logo.png": PROJECT_DIR / "site" / "assets" / "aushad-logo.png",
 }
@@ -329,7 +330,8 @@ class LocalSyncHandler(BaseHTTPRequestHandler):
             try:
                 result = _perform_export()
             except Exception as error:
-                LOGGER.exception("Local JSON export failed (%s)", type(error).__name__)
+                # Keep record values and local exception details out of logs and responses.
+                LOGGER.error("Local JSON export failed (%s)", type(error).__name__)
                 failed = _base_status("failed", _timestamp())
                 failed["errors"] = [_public_error(error)]
                 try:
